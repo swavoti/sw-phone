@@ -79,7 +79,11 @@
     <string name="auto_pair_detail">Activa One Recorder en Accesibilidad y leerá el código de vinculación por sí sola y después se desactivará. Android 13+: si aparece en gris, abre antes Información de la app › ⋮ › Permitir ajustes restringidos</string>
     <string name="auto_pair_service">Vinculación de One Recorder</string>
     <string name="auto_pair_service_description">Lee el código de 6 dígitos del cuadro de vinculación de Depuración inalámbrica para que no tengas que escribirlo. Solo lee Ajustes, nunca toca nada y se desactiva cuando se vincula o tras 5 minutos.</string>
-    <string name="setup_helper_no_wifi">No se inició: conéctate a una Wi-Fi y toca aquí</string>
+    <string name="setup_helper_no_wifi">No se inició: conéctate a una Wi-Fi o ejecuta adb tcpip 5555 en un ordenador por USB y toca aquí</string>
+    <string name="usb_start">Iniciar desde un ordenador (sin Wi-Fi)</string>
+    <string name="usb_start_detail">Activa la depuración USB, conecta un ordenador por USB y ejecuta en él adb tcpip 5555. Luego toca aquí y permite la depuración. Dura hasta que el teléfono se reinicie</string>
+    <string name="usb_start_failed">No se inició: comprueba que la depuración USB está activada y que se ejecutó adb tcpip 5555, y toca aquí</string>
+    <string name="usb_start_pair">Vincular con un ordenador por USB</string>
     <string name="setup_helper_debugging_off">No se inició: Depuración inalámbrica está desactivada. Actívala en Opciones para desarrolladores (toca 7 veces Número de compilación si están ocultas) y vuelve para tocar Arreglar</string>
     <string name="setup_helper_connect_failed">No se inició: Depuración inalámbrica no aceptó One Recorder. Toca aquí para volver a intentarlo, o Volver a vincular abajo. Si Android pidió permitir esta red, marca Permitir siempre en esta red</string>
     <string name="pair_again">Volver a vincular</string>

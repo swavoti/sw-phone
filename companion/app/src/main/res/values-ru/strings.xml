@@ -79,7 +79,11 @@
     <string name="auto_pair_detail">Включите One Recorder в Спец. возможностях — он сам прочитает код подключения и отключится. Android 13+: если пункт серый, сначала откройте О приложении › ⋮ › Разрешить доступ к настройкам с ограничениями</string>
     <string name="auto_pair_service">Подключение One Recorder</string>
     <string name="auto_pair_service_description">Читает 6-значный код в окне подключения Отладки по Wi-Fi, чтобы вам не пришлось его вводить. Только читает Настройки, ничего не нажимает и отключается после подключения или через 5 минут.</string>
-    <string name="setup_helper_no_wifi">Не запущено: подключитесь к Wi-Fi и нажмите здесь</string>
+    <string name="setup_helper_no_wifi">Не запущено: подключитесь к Wi-Fi или выполните adb tcpip 5555 на компьютере по USB и нажмите здесь</string>
+    <string name="usb_start">Запуск с компьютера (без Wi-Fi)</string>
+    <string name="usb_start_detail">Включите отладку по USB, подключите компьютер по USB и выполните на нём adb tcpip 5555. Затем нажмите здесь и разрешите отладку. Работает до перезагрузки телефона</string>
+    <string name="usb_start_failed">Не запущено: проверьте, что отладка по USB включена и adb tcpip 5555 выполнена, и нажмите здесь</string>
+    <string name="usb_start_pair">Подключить через компьютер по USB</string>
     <string name="setup_helper_debugging_off">Не запущено: отладка по Wi-Fi выключена. Включите её в параметрах разработчика (если их не видно, 7 раз нажмите Номер сборки), затем вернитесь и нажмите Исправить</string>
     <string name="setup_helper_connect_failed">Не запущено: отладка по Wi-Fi не приняла One Recorder. Нажмите здесь, чтобы повторить, или Подключить заново ниже. Если Android спрашивал, разрешить ли эту сеть, отметьте Всегда разрешать в этой сети</string>
     <string name="pair_again">Подключить заново</string>

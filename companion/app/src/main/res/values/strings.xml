@@ -81,7 +81,11 @@
     <string name="auto_pair_detail">Turn on One Recorder in Accessibility and it reads the pairing code itself, then switches itself off. Android 13+: if it\'s greyed out, open App info › ⋮ › Allow restricted settings first</string>
     <string name="auto_pair_service">One Recorder pairing</string>
     <string name="auto_pair_service_description">Reads the 6-digit code in Wireless debugging\'s pairing dialog so you don\'t have to type it. Reads only Settings, never taps anything, and turns itself off once paired or after 5 minutes.</string>
-    <string name="setup_helper_no_wifi">Didn\'t start: connect to Wi-Fi, then tap here</string>
+    <string name="setup_helper_no_wifi">Didn\'t start: connect to Wi-Fi, or run adb tcpip 5555 on a computer over USB, then tap here</string>
+    <string name="usb_start">Start from a computer (no Wi-Fi)</string>
+    <string name="usb_start_detail">Turn on USB debugging, connect a computer by USB and run adb tcpip 5555 on it. Then tap here and allow debugging. Lasts until the phone restarts</string>
+    <string name="usb_start_failed">Didn\'t start: check that USB debugging is on and adb tcpip 5555 ran, then tap here</string>
+    <string name="usb_start_pair">Pair with a computer over USB</string>
     <string name="setup_helper_debugging_off">Didn\'t start: Wireless debugging is off. Turn it on in Developer options (tap Build number 7 times if they\'re hidden), then come back and tap Fix</string>
     <string name="setup_helper_connect_failed">Didn\'t start: Wireless debugging didn\'t accept One Recorder. Tap here to try again, or Pair again below. If Android asked to allow this network, tick Always allow on this network</string>
     <string name="pair_again">Pair again</string>

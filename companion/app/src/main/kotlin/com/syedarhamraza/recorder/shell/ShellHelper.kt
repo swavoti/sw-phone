@@ -33,6 +33,7 @@ import kotlin.concurrent.thread
 object ShellHelper {
     private const val PREFS = "shell"
     private const val PAIRED = "paired"
+    private const val PAIRED_USB = "pairedUsb"
     private const val PORT = "port"
     private const val TOKEN = "token"
     private const val APK = "apk"
@@ -49,6 +50,14 @@ object ShellHelper {
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun paired(context: Context) = prefs(context).getBoolean(PAIRED, false)
+
+    /** Paired by a computer's `adb tcpip` (Allow debugging), not Wireless debugging's code: Setup names it. */
+    fun pairedOverUsb(context: Context) = prefs(context).getBoolean(PAIRED_USB, false)
+
+    private fun markPaired(context: Context, usb: Boolean) {
+        prefs(context).edit().putBoolean(PAIRED, true).putBoolean(PAIRED_USB, usb).commit()
+        Watchdog.schedule(context)
+    }
 
     fun developerOptionsOn(context: Context) =
         Settings.Global.getInt(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
@@ -194,13 +203,19 @@ object ShellHelper {
             (canRestart(context) || running(context))
 
     /**
-     * Starts the helper over Wireless debugging. Switches Wireless debugging on first when it's off
+     * Starts the helper over Wireless debugging, or a computer's `adb tcpip 5555`. Switches Wireless debugging on first when it's off
      * and One Recorder may ([canRestart]), and back off afterwards if the helper survives that
      * (all of debugging, while [hiding]). Blocks for up to about 20 s.
      */
     @Synchronized
     fun start(context: Context): Boolean {
-        if (!supported() || !paired(context)) return false
+        if (!supported()) return false
+        // Not paired, a computer's `adb tcpip 5555` still lets it start: Allow debugging trusts the key.
+        if (!paired(context) && !Adb.localOpen()) {
+            startFailed = true
+            RecLog.w("start: not paired, no adb tcpip port")
+            return false
+        }
         if (running(context)) {
             // Re-pairing turned debugging back on under a running helper: hide it again.
             if (!stale(context)) return !(hiding(context) && exposed(context)) || hideNow(context) || start(context)
@@ -219,6 +234,8 @@ object ShellHelper {
         }
         // A failed start mustn't leave Developer options showing for banking apps to see (debugging stays as it was).
         if (!up && hiding(context)) putGlobal(context, DEV_OPTIONS, 0)
+        // Started from a computer: paired before settle, whose hiding steps may need to start it again.
+        if (up && !paired(context)) markPaired(context, usb = true)
         val ok = up && settle(context, switched)
         startFailed = !ok
         RecLog.w("start: ${if (ok) "running" else "failed (${problem(context)})"}, Wi-Fi ${onWifi(context)}, switched on $switched")
@@ -378,8 +395,9 @@ object ShellHelper {
 
     /** Setup's Pair again: back to the pairing steps, keeping the key (pairing it again re-trusts it). */
     fun forgetPairing(context: Context) {
+        RecLog.w("pair again")
         showDeveloperOptions(context) // Wireless debugging lives there
-        prefs(context).edit().putBoolean(PAIRED, false).commit()
+        prefs(context).edit().putBoolean(PAIRED, false).putBoolean(PAIRED_USB, false).commit()
         stopWaitingForWifi(context)
         Watchdog.cancel(context)
         RecordingsProvider.notifyStatus(context)
@@ -404,10 +422,7 @@ object ShellHelper {
     fun pair(context: Context, code: String): Boolean {
         val service = Adb.findPairingService(context, 8000)
         val ok = service != null && Adb.get(context).pairWith(service.first, service.second, code.trim())
-        if (ok) {
-            prefs(context).edit().putBoolean(PAIRED, true).commit()
-            Watchdog.schedule(context)
-        }
+        if (ok) markPaired(context, usb = false)
         RecLog.w("pairing: ${if (service == null) "no pairing dialog found" else if (ok) "paired" else "code refused"}")
         val started = ok && start(context)
         notifyPairing(context, if (started) R.string.pair_done else if (ok) R.string.pair_paired else R.string.pair_failed)

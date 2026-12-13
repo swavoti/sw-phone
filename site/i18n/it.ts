@@ -308,7 +308,7 @@ export const it: Dict = {
         blocks: [
           {
             ul: [
-              "**One Dialer dice che la registrazione è in pausa, o il servizio è Non attivo:** il telefono si è riavviato lontano dal Wi-Fi, o le Opzioni sviluppatore sono state disattivate. Connettiti al Wi-Fi e avvia il servizio in One Recorder. Finché non è attivo, le chiamate non si possono registrare.",
+              "**One Dialer dice che la registrazione è in pausa, o il servizio è Non attivo:** il telefono si è riavviato lontano dal Wi-Fi, o le Opzioni sviluppatore sono state disattivate. Connettiti al Wi-Fi e avvia il servizio in One Recorder. Finché non è attivo, le chiamate non si possono registrare. Nessun Wi-Fi vicino? Attiva il debug USB, collega un computer via USB, eseguici `adb tcpip 5555`, poi tocca **Avvia da un computer** in One Recorder e consenti il debug. Dura fino al riavvio del telefono.",
               "**Il codice di associazione non viene accettato:** lascia aperta la finestra di associazione mentre scrivi il codice, sulla stessa rete Wi-Fi. Se non funziona ancora, chiudi la finestra, riaprila per un nuovo codice e riprova.",
               "**La registrazione ha una sola voce, o niente:** alcuni telefoni perdono una voce con le chiamate via Wi-Fi, e alcuni non permettono affatto di registrare la linea. Prova la stessa chiamata sulla rete mobile.",
               "**One Dialer dice che le chiamate non vengono registrate:** la registrazione automatica è attiva ma One Recorder non è pronto. Aprilo e sistema ogni riga che non è Pronto, di solito il servizio.",
