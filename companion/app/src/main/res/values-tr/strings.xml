@@ -84,6 +84,8 @@
     <string name="usb_start_detail">USB hata ayıklamayı açın, telefonu USB ile bir bilgisayara bağlayın ve bilgisayarda adb tcpip 5555 çalıştırın. Sonra buraya dokunup hata ayıklamaya izin verin. Telefon yeniden başlayana kadar geçerlidir</string>
     <string name="usb_start_failed">Başlamadı: USB hata ayıklamanın açık olduğunu ve adb tcpip 5555\'in çalıştığını kontrol edin, sonra buraya dokunun</string>
     <string name="usb_start_pair">USB ile bilgisayar üzerinden eşle</string>
+    <string name="usb_start_port">5555 numaralı bağlantı noktası açık</string>
+    <string name="usb_start_port_detail">Telefon yeniden başlayana kadar aynı Wi-Fi\'daki diğer cihazlar bağlanmak isteyebilir. Hata ayıklamaya yalnızca kendiniz başlattıysanız izin verin</string>
     <string name="setup_helper_debugging_off">Başlamadı: Kablosuz hata ayıklama kapalı. Geliştirici seçeneklerinden açın (gizliyse Yapım numarası\'na 7 kez dokunun), sonra geri gelip Düzelt\'e dokunun</string>
     <string name="setup_helper_connect_failed">Başlamadı: Kablosuz hata ayıklama One Recorder\'ı kabul etmedi. Yeniden denemek için buraya ya da aşağıdaki Yeniden eşle\'ye dokunun. Android bu ağa izin vermenizi istediyse Bu ağda her zaman izin ver\'i işaretleyin</string>
     <string name="pair_again">Yeniden eşle</string>

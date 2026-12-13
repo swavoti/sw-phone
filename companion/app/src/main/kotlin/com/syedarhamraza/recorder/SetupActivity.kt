@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import com.syedarhamraza.recorder.shell.Adb
 import com.syedarhamraza.recorder.shell.NoWifiStart
 import com.syedarhamraza.recorder.shell.PairingAccessibilityService
 import com.syedarhamraza.recorder.shell.ShellHelper
@@ -42,6 +43,7 @@ class SetupActivity : Activity() {
     override fun onResume() {
         super.onResume()
         render()
+        checkPort()
         RecordingsProvider.notifyStatus(this)
         if (ShellHelper.paired(this)) Watchdog.schedule(this)
         if (Updates.enabled() && Updates.due(this)) checkForUpdate()
@@ -226,7 +228,7 @@ class SetupActivity : Activity() {
                         leading = Glyph.step(i + 1, pal.text), onTap = step.fix)
                     else -> page.row(step.title, getString(R.string.step_after, i), leading = Glyph.step(i + 1, pal.text2))
                 }
-            } + listOfNotNull(if (helper.ok) null else usbRow()) +
+            } + listOfNotNull(if (!helper.ok) usbRow() else if (portOpen) portRow() else null) +
                 (if (paired) pairedRows() else listOf(page.row(getString(R.string.auto_pair), getString(R.string.auto_pair_detail)) {
                 // Once One Recorder holds WRITE_SECURE_SETTINGS (pairing again) it turns the service on itself.
                 if (!(ShellHelper.canRestart(this) && PairingAccessibilityService.enable(this))) {
@@ -302,6 +304,19 @@ class SetupActivity : Activity() {
     }
 
     private var starting = false
+
+    /**
+     * adbd still listens on the computer start's port. Shell can't turn it off (adbd_config_prop), and
+     * restarting adbd ends the helper on some phones, so Setup says so until the phone restarts.
+     */
+    private var portOpen = false
+
+    private fun checkPort() = thread {
+        val open = Adb.localOpen()
+        runOnUiThread { if (open != portOpen && !isDestroyed) { portOpen = open; render() } }
+    }
+
+    private fun portRow() = page.row(getString(R.string.usb_start_port), getString(R.string.usb_start_port_detail), OneLook.RED)
 
     /** No Wi-Fi to pair on: a computer's `adb tcpip 5555` over USB lets the helper start (and counts as paired). */
     private fun usbRow(): View {
@@ -387,6 +402,7 @@ class SetupActivity : Activity() {
             runOnUiThread {
                 starting = false
                 if (!isDestroyed) render()
+                checkPort()
             }
         }
     }

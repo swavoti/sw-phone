@@ -84,6 +84,8 @@
     <string name="usb_start_detail">Activa la depuración USB, conecta un ordenador por USB y ejecuta en él adb tcpip 5555. Luego toca aquí y permite la depuración. Dura hasta que el teléfono se reinicie</string>
     <string name="usb_start_failed">No se inició: comprueba que la depuración USB está activada y que se ejecutó adb tcpip 5555, y toca aquí</string>
     <string name="usb_start_pair">Vincular con un ordenador por USB</string>
+    <string name="usb_start_port">El puerto 5555 está abierto</string>
+    <string name="usb_start_port_detail">Hasta que el teléfono se reinicie, otros dispositivos en la misma Wi-Fi pueden pedir conectarse. Permite la depuración solo si la iniciaste tú</string>
     <string name="setup_helper_debugging_off">No se inició: Depuración inalámbrica está desactivada. Actívala en Opciones para desarrolladores (toca 7 veces Número de compilación si están ocultas) y vuelve para tocar Arreglar</string>
     <string name="setup_helper_connect_failed">No se inició: Depuración inalámbrica no aceptó One Recorder. Toca aquí para volver a intentarlo, o Volver a vincular abajo. Si Android pidió permitir esta red, marca Permitir siempre en esta red</string>
     <string name="pair_again">Volver a vincular</string>

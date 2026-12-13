@@ -86,6 +86,8 @@
     <string name="usb_start_detail">Turn on USB debugging, connect a computer by USB and run adb tcpip 5555 on it. Then tap here and allow debugging. Lasts until the phone restarts</string>
     <string name="usb_start_failed">Didn\'t start: check that USB debugging is on and adb tcpip 5555 ran, then tap here</string>
     <string name="usb_start_pair">Pair with a computer over USB</string>
+    <string name="usb_start_port">Port 5555 is open</string>
+    <string name="usb_start_port_detail">Until the phone restarts, other devices on the same Wi-Fi can ask to connect to it. Only allow debugging when you started it yourself</string>
     <string name="setup_helper_debugging_off">Didn\'t start: Wireless debugging is off. Turn it on in Developer options (tap Build number 7 times if they\'re hidden), then come back and tap Fix</string>
     <string name="setup_helper_connect_failed">Didn\'t start: Wireless debugging didn\'t accept One Recorder. Tap here to try again, or Pair again below. If Android asked to allow this network, tick Always allow on this network</string>
     <string name="pair_again">Pair again</string>

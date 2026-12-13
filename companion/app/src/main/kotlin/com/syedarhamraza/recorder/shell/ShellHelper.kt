@@ -240,6 +240,7 @@ object ShellHelper {
         startFailed = !ok
         RecLog.w("start: ${if (ok) "running" else "failed (${problem(context)})"}, Wi-Fi ${onWifi(context)}, switched on $switched")
         if (ok) {
+            if (Adb.localOpen()) RecLog.w("adb tcpip port open until a reboot")
             // The helper ends with Wireless debugging when Wi-Fi goes: start it again when Wi-Fi is back.
             waitForWifi(context)
             context.getSystemService(NotificationManager::class.java).cancel(STOPPED_NOTIFICATION)

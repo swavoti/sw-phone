@@ -84,6 +84,8 @@
     <string name="usb_start_detail">Schalte USB-Debugging ein, verbinde einen Computer per USB und führe darauf adb tcpip 5555 aus. Tippe dann hier und erlaube das Debugging. Gilt bis zum Neustart des Telefons</string>
     <string name="usb_start_failed">Nicht gestartet: Prüfe, ob USB-Debugging an ist und adb tcpip 5555 lief, und tippe dann hier</string>
     <string name="usb_start_pair">Mit einem Computer per USB koppeln</string>
+    <string name="usb_start_port">Port 5555 ist offen</string>
+    <string name="usb_start_port_detail">Bis zum Neustart des Telefons können andere Geräte im selben WLAN eine Verbindung anfragen. Erlaube das Debugging nur, wenn du es selbst gestartet hast</string>
     <string name="setup_helper_debugging_off">Nicht gestartet: Drahtloses Debugging ist aus. Schalte es in den Entwickleroptionen ein (tippe 7-mal auf Build-Nummer, falls sie ausgeblendet sind), komm zurück und tippe auf Beheben</string>
     <string name="setup_helper_connect_failed">Nicht gestartet: Drahtloses Debugging hat One Recorder nicht angenommen. Tippe hier für einen neuen Versuch oder unten auf Erneut koppeln. Falls Android gefragt hat, ob dieses Netzwerk erlaubt ist, hake In diesem Netzwerk immer zulassen an</string>
     <string name="pair_again">Erneut koppeln</string>
