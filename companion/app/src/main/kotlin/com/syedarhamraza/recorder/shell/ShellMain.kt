@@ -200,7 +200,8 @@ object ShellMain {
 
     /**
      * Where the call's audio is read from, tried in order. Some phones hand shell nothing but zeros
-     * from [MediaRecorder.AudioSource.VOICE_CALL] (ShizuCallRecorder offers the same alternatives):
+     * from [MediaRecorder.AudioSource.VOICE_CALL]. The alternatives follow ShizuCallRecorder by kitsumed
+     * (GPL-3.0, github.com/kitsumed/ShizuCallRecorder), which offers these sources and detects a silenced capture:
      * the two directions apart, then the microphone with the far side, which at worst keeps your voice.
      */
     private val SOURCES = listOf(
