@@ -18,7 +18,6 @@ import '../../widgets/call_glass.dart';
 import '../../widgets/letter_avatar.dart';
 import '../../widgets/one_ui_floating_action_bar.dart';
 import '../../widgets/one_ui_floating_menu.dart';
-import '../../widgets/one_ui_status_bar_scrim.dart';
 import '../../widgets/round_header_controls.dart';
 import '../../widgets/place_call.dart';
 import '../../widgets/swipe_action.dart';
@@ -57,6 +56,7 @@ class _RecentsScreenState extends State<RecentsScreen> {
   static final _noInput = ValueNotifier('');
   final _repo = CallLogRepository.instance;
   final _menuKey = GlobalKey();
+  final _searchKey = GlobalKey();
   CallFilter _filter = CallFilter.all;
 
   /// Only calls VoIP apps (WhatsApp...) shared with the call log; combines with All/Missed.
@@ -99,8 +99,10 @@ class _RecentsScreenState extends State<RecentsScreen> {
   /// The newest note taken during one of [group]'s calls.
   String? _noteFor(CallGroup group) {
     final call = group.latest;
-    final notes = _notes[call.isPrivate || numberKey(call.number).isEmpty ? 'private' : numberKey(call.number)];
-    if (notes == null) return null;
+    final keys = call.isPrivate || numberKey(call.number).isEmpty
+        ? {'private'}
+        : {numberKey(call.number), legacyNumberKey(call.number)}; // notes saved before the key knew the country
+    final notes = [for (final key in keys) ...?_notes[key]];
     String? newest;
     DateTime? newestAt;
     for (final (at, text) in notes) {
@@ -202,9 +204,8 @@ class _RecentsScreenState extends State<RecentsScreen> {
           onTap: _blockSelected,
         ),
         OneUIFloatingActionBarItem(
-          icon: Icons.delete_outline_rounded,
+          icon: CupertinoIcons.trash,
           label: context.l10n.delete,
-          color: OneUITheme.accentRed,
           isEnabled: any,
           onTap: _deleteSelected,
         ),
@@ -334,152 +335,158 @@ class _RecentsScreenState extends State<RecentsScreen> {
     final groups = [for (final (_, g) in _groupedDays) ...g];
     final now = DateTime.now();
     final selecting = _selected != null;
-    return NotificationListener<ScrollUpdateNotification>(
-      onNotification: _collapse.track,
-      child: CustomScrollView(
-        physics: const OneUIScrollPhysics(),
-        slivers: [
-          SliverAppBar(
-            pinned: true,
-            automaticallyImplyLeading: false,
-            backgroundColor: Colors.transparent,
-            // The page's top blur sits behind the header's pills, not over them.
-            // Ends at the bar's bottom: the big title right under it stays sharp.
-            flexibleSpace: OneUIStatusBarScrim(height: MediaQuery.paddingOf(context).top + headerBarHeight(context)),
-            surfaceTintColor: Colors.transparent,
-            scrolledUnderElevation: 0,
-            toolbarHeight: headerBarHeight(context),
-            // The glass press stretches the pills past the bar; don't cut it off.
-            clipBehavior: Clip.none,
-            titleSpacing: 0,
-            title: ListenableBuilder(
-              listenable: Listenable.merge([widget.dialInput ?? _noInput, _selectionChanged]),
-              builder: (context, _) {
-                final number = (widget.dialInput ?? _noInput).value;
-                final controls = _HeaderControls(
-                  selecting: selecting,
-                  filterIndex: _filter == CallFilter.missed ? 1 : 0,
-                  onFilter: (i) => setState(() => _filter = i == 1 ? CallFilter.missed : CallFilter.all),
-                  allSelected: _allSelected,
-                  onToggleSelectAll: _toggleSelectAll,
-                  onCancel: _endSelection,
-                  menuKey: _menuKey,
-                  menuItems: _menuItems,
-                );
-                return LayoutBuilder(
-                  builder: (context, box) {
-                    final scale = headerScale(context);
-                    // With big top buttons (a small App size) All | Missed slides left beside Search; the small title
-                    // gives way if it would reach it. The controls are laid out at width / scale.
-                    final tabsLeft = _HeaderControls.tabsLeftFor(context, box.maxWidth / scale) * scale;
-                    final clash = HeaderTitle.rightEdge(context, context.l10n.navCalls) + 8 > tabsLeft;
-                    return Stack(
-                      children: [
-                        HeaderTitle(
-                          collapse: _collapse,
-                          text: context.l10n.navCalls,
-                          hidden: selecting || number.isNotEmpty || clash,
-                        ),
-                        HeaderTitle(
-                          collapse: _collapse,
-                          text: _selectionTitle(context),
-                          centered: true,
-                          hidden: !selecting,
-                        ),
-                        // While typing the keypad's number takes the header's place (ColorOS). Faded
-                        // only mid-change: at rest the glass has no opacity layer over it (which would
-                        // cut it off from the shared blur), and while typing it isn't built at all.
-                        IgnorePointer(
-                          ignoring: number.isNotEmpty,
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(end: number.isEmpty ? 1 : 0),
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 220),
-                            // Keyed so moving in and out of the fade keeps their state.
-                            child: KeyedSubtree(key: _headerKey, child: scaledToWidth(scale, controls)),
-                            builder: (context, t, controls) => switch (t) {
-                              1 => controls!,
-                              0 => const SizedBox.shrink(),
-                              _ => Opacity(opacity: t, child: controls),
-                            },
-                          ),
-                        ),
-                      ],
+    return Stack(
+      children: [
+        NotificationListener<ScrollUpdateNotification>(
+          onNotification: _collapse.track,
+          child: CustomScrollView(
+            physics: const OneUIScrollPhysics(),
+            slivers: [
+              SliverAppBar(
+                pinned: true,
+                automaticallyImplyLeading: false,
+                backgroundColor: Colors.transparent,
+                // The page's top blur sits behind the header's pills, not over them, and reaches down
+                // to the big title's bottom as it shifts up, so rows sliding under it blur (ColorOS).
+                flexibleSpace: TitleScrim(collapse: _collapse),
+                surfaceTintColor: Colors.transparent,
+                scrolledUnderElevation: 0,
+                toolbarHeight: headerBarHeight(context),
+                // The glass press stretches the pills past the bar; don't cut it off.
+                clipBehavior: Clip.none,
+                titleSpacing: 0,
+                title: ListenableBuilder(
+                  listenable: Listenable.merge([widget.dialInput ?? _noInput, _selectionChanged]),
+                  builder: (context, _) {
+                    final number = (widget.dialInput ?? _noInput).value;
+                    final controls = _HeaderControls(
+                      selecting: selecting,
+                      filterIndex: _filter == CallFilter.missed ? 1 : 0,
+                      onFilter: (i) => setState(() => _filter = i == 1 ? CallFilter.missed : CallFilter.all),
+                      allSelected: _allSelected,
+                      onToggleSelectAll: _toggleSelectAll,
+                      onCancel: _endSelection,
+                      menuKey: _menuKey,
+                      searchKey: _searchKey,
+                      menuItems: _menuItems,
+                    );
+                    return LayoutBuilder(
+                      builder: (context, box) {
+                        final scale = headerScale(context);
+                        return Stack(
+                          children: [
+                            HeaderTitle(collapse: _collapse, text: _selectionTitle(context), hidden: !selecting),
+                            // While typing the keypad's number takes the header's place (ColorOS). Faded
+                            // only mid-change: at rest the glass has no opacity layer over it (which would
+                            // cut it off from the shared blur), and while typing it isn't built at all.
+                            IgnorePointer(
+                              ignoring: number.isNotEmpty,
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(end: number.isEmpty ? 1 : 0),
+                                duration: MediaQuery.disableAnimationsOf(context)
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 220),
+                                // Keyed so moving in and out of the fade keeps their state.
+                                child: KeyedSubtree(key: _headerKey, child: scaledToWidth(scale, controls)),
+                                builder: (context, t, controls) => switch (t) {
+                                  1 => controls!,
+                                  0 => const SizedBox.shrink(),
+                                  _ => Opacity(opacity: t, child: controls),
+                                },
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     );
                   },
-                );
-              },
-            ),
-          ),
-          // While a number is typed the keypad's results take this space: the list fades
-          // out under them (their backdrop is clear, so the header's press isn't covered).
-          ValueListenableBuilder(
-            valueListenable: widget.dialInput ?? _noInput,
-            builder: (context, number, list) => SliverIgnorePointer(
-              ignoring: number.isNotEmpty,
-              sliver: SliverAnimatedOpacity(
-                opacity: number.isEmpty ? 1 : 0,
-                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
-                sliver: list!,
+                ),
               ),
-            ),
-            child: SliverMainAxisGroup(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    child: ValueListenableBuilder(
-                      valueListenable: _selectionChanged,
-                      builder: (context, _, _) => AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        layoutBuilder: (current, previous) =>
-                            Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-                        child: BigTitle(
-                          collapse: _collapse,
-                          text: selecting ? _selectionTitle(context) : context.l10n.navCalls,
-                          // Keyed on the mode only, so the count updates in place.
-                          key: ValueKey(selecting),
-                        ),
-                      ),
-                    ),
+              // While a number is typed the keypad's results take this space: the list fades
+              // out under them (their backdrop is clear, so the header's press isn't covered).
+              ValueListenableBuilder(
+                valueListenable: widget.dialInput ?? _noInput,
+                builder: (context, number, list) => SliverIgnorePointer(
+                  ignoring: number.isNotEmpty,
+                  sliver: SliverAnimatedOpacity(
+                    opacity: number.isEmpty ? 1 : 0,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    sliver: list!,
                   ),
                 ),
-                if (!_repo.hasAccess.value)
-                  _Empty(
-                    icon: Icons.lock_outline_rounded,
-                    text: context.l10n.recentsSetDefaultMessage,
-                    action: (
-                      context.l10n.setAsDefault,
-                      () async {
-                        await TelecomBridge.instance.requestDefaultDialer();
-                        await _repo.start();
-                      },
+                child: SliverMainAxisGroup(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      // The big title's place; it's drawn over the list (ShiftingTitle).
+                      child: Padding(padding: const EdgeInsets.only(bottom: 8), child: ShiftingTitle.spacer(context)),
                     ),
-                  )
-                else if (groups.isEmpty && !_repo.loaded.value)
-                  const SliverToBoxAdapter() // first read still on its way
-                else if (groups.isEmpty)
-                  _Empty(
-                    text: _appsOnly
-                        ? context.l10n.recentsNoAppCalls
-                        : _filter == CallFilter.all
-                        ? context.l10n.recentsNoRecentCalls
-                        : context.l10n.recentsNoMissedCalls, // the tabs offer only All and Missed
-                  )
-                else
-                  // Lazy: only the rows on screen are built.
-                  SliverList.builder(
-                    itemCount: groups.length,
-                    itemBuilder: (context, i) => _row(context, groups, i, now),
-                  ),
-                SliverToBoxAdapter(child: SizedBox(height: navBarClearance(context) + 8)),
-              ],
-            ),
+                    if (!_repo.hasAccess.value)
+                      _Empty(
+                        icon: Icons.lock_outline_rounded,
+                        text: context.l10n.recentsSetDefaultMessage,
+                        action: (
+                          context.l10n.setAsDefault,
+                          () async {
+                            await TelecomBridge.instance.requestDefaultDialer();
+                            await _repo.start();
+                          },
+                        ),
+                      )
+                    else if (groups.isEmpty && !_repo.loaded.value)
+                      const SliverToBoxAdapter() // first read still on its way
+                    else if (groups.isEmpty)
+                      _Empty(
+                        text: _appsOnly
+                            ? context.l10n.recentsNoAppCalls
+                            : _filter == CallFilter.all
+                            ? context.l10n.recentsNoRecentCalls
+                            : context.l10n.recentsNoMissedCalls, // the tabs offer only All and Missed
+                      )
+                    else
+                      // Lazy: only the rows on screen are built.
+                      SliverList.builder(
+                        itemCount: groups.length,
+                        itemBuilder: (context, i) => _row(context, groups, i, now),
+                      ),
+                    SliverToBoxAdapter(child: SizedBox(height: navBarClearance(context) + 8)),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        // Over the list, so a pull past the top leaves it put; it fades with the list while a number is typed.
+        ListenableBuilder(
+          listenable: Listenable.merge([widget.dialInput ?? _noInput, _selectionChanged]),
+          builder: (context, _) {
+            final number = (widget.dialInput ?? _noInput).value;
+            return LayoutBuilder(
+              builder: (context, box) => AnimatedOpacity(
+                opacity: number.isEmpty ? 1 : 0,
+                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+                child: ShiftingTitle(
+                  collapse: _collapse,
+                  text: selecting ? _selectionTitle(context) : context.l10n.navCalls,
+                  // Keyed on the mode only, so the count updates in place.
+                  switchKey: ValueKey(selecting),
+                  hidden: selecting || number.isNotEmpty || _titleClash(context, box.maxWidth),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
+  }
+
+  /// With big top buttons (a small App size) All | Missed slides left beside Search; the docked
+  /// title gives way if it would reach it. The controls are laid out at width / scale.
+  bool _titleClash(BuildContext context, double width) {
+    final scale = headerScale(context);
+    final tabsLeft = _HeaderControls.tabsLeftFor(context, width / scale) * scale;
+    return ShiftingTitle.rightEdge(context, context.l10n.navCalls) + 8 > tabsLeft;
   }
 
   Widget _row(BuildContext context, List<CallGroup> groups, int i, DateTime now) {
@@ -521,7 +528,7 @@ class _RecentsScreenState extends State<RecentsScreen> {
           builder: (row) => _swipe(
             enabled: prefs.swipeToCall.value && callable && _selected == null,
             onCall: () => placeCall(context, call.number, anchorContext: row, rule: prefs.swipeSim.value),
-            onMessage: () => TelecomBridge.instance.sendSms(call.number),
+            onMessage: () => openOrToast(context, () => TelecomBridge.instance.sendSms(call.number)),
             child: _CallRow(
               group: group,
               simBadge: _simBadge(call.simId),
@@ -576,6 +583,7 @@ class _HeaderControls extends StatelessWidget {
     required this.onToggleSelectAll,
     required this.onCancel,
     required this.menuKey,
+    required this.searchKey,
     required this.menuItems,
   });
 
@@ -586,6 +594,7 @@ class _HeaderControls extends StatelessWidget {
   final VoidCallback onToggleSelectAll;
   final VoidCallback onCancel;
   final GlobalKey menuKey;
+  final GlobalKey searchKey;
   final List<OneUIFloatingMenuItem> Function() menuItems;
 
   static const double _button = 48;
@@ -659,15 +668,18 @@ class _HeaderControls extends StatelessWidget {
                   left: _lerp(searchLeft, menuLeft, sel),
                   child: IgnorePointer(
                     ignoring: selecting,
-                    child: CallGlass(
-                      child: SizedBox.square(
-                        dimension: _button,
-                        child: Opacity(
-                          opacity: (1 - sel * 1.5).clamp(0.0, 1.0),
-                          child: _glassIcon(
-                            icon: Icons.search_rounded,
-                            tooltip: context.l10n.search,
-                            onTap: () => openSearch(context),
+                    child: SearchMorphSource(
+                      key: searchKey,
+                      child: CallGlass(
+                        child: SizedBox.square(
+                          dimension: _button,
+                          child: Opacity(
+                            opacity: (1 - sel * 1.5).clamp(0.0, 1.0),
+                            child: _glassIcon(
+                              icon: Icons.search_rounded,
+                              tooltip: context.l10n.search,
+                              onTap: () => openSearch(context, searchKey: searchKey),
+                            ),
                           ),
                         ),
                       ),
@@ -844,7 +856,8 @@ class _CallRow extends StatelessWidget {
             const SizedBox(height: 61),
             AppBadged(
               package: call.appPackage,
-              child: CallerAvatar(number: call.number, name: name, isPrivate: call.isPrivate),
+              // ColorOS's 46 dp, which puts the name where its rows have it.
+              child: CallerAvatar(number: call.number, name: name, isPrivate: call.isPrivate, size: 46),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -860,7 +873,7 @@ class _CallRow extends StatelessWidget {
                       height: lineHeight,
                       fontWeight: FontWeight.w500,
                       letterSpacing: -0.2,
-                      color: call.isMissed ? OneUITheme.accentRed : context.palette.textPrimary,
+                      color: call.isMissed ? context.palette.error : context.palette.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -996,7 +1009,8 @@ class CallTypeIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.palette.textSecondary;
+    // ColorOS colours a missed call's arrow red, like its name.
+    final color = type == CallType.missed ? context.palette.error : context.palette.textSecondary;
     final asset = switch (type) {
       CallType.voicemail => null,
       CallType.outgoing => 'arrow_out',

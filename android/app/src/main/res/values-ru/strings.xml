@@ -8,6 +8,8 @@
     <string name="conference_call">Конференц-связь</string>
     <string name="unknown_caller">Неизвестный абонент</string>
     <string name="announce_calling">Звонит %1$s</string>
+    <!-- Not shown: this file's language code (en, it, de...), so the call announcement picks a voice that speaks it. -->
+    <string name="tts_language">ru</string>
     <string name="incoming_call">Входящий вызов</string>
     <string name="island_incoming">Входящий</string>
     <string name="decline">Отклонить</string>

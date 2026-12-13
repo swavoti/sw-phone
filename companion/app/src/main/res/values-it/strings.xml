@@ -68,6 +68,7 @@
     <string name="hide_dev">Disattiva Opzioni sviluppatore</string>
     <string name="hide_dev_detail">Dopo l\'avvio del servizio di registrazione, Opzioni sviluppatore, debug USB e debug wireless vengono disattivati, così le app bancarie si aprono. La registrazione continua a funzionare</string>
     <string name="setup_restart_blocked">Questo telefono l\'ha rifiutato. Su ColorOS, attiva Opzioni sviluppatore › Disattiva ottimizzazione di sistema, poi tocca qui</string>
+    <string name="setup_restart_blocked_monitoring">Questo telefono l\'ha rifiutato. Su ColorOS, attiva Opzioni sviluppatore › Disattiva monitoraggio autorizzazioni, poi tocca qui</string>
     <string name="hide_dev_keep_wireless">Opzioni sviluppatore e debug USB si disattivano dopo l\'avvio del servizio di registrazione, così la maggior parte delle app bancarie si apre. Questo telefono ha bisogno che il debug wireless resti attivo</string>
     <string name="hide_dev_keep_usb">Opzioni sviluppatore si disattivano dopo l\'avvio del servizio di registrazione, così molte app bancarie si aprono. Questo telefono ha bisogno che il debug USB resti attivo</string>
     <string name="hide_dev_keep_both">Opzioni sviluppatore si disattivano dopo l\'avvio del servizio di registrazione, così alcune app bancarie si aprono. Questo telefono ha bisogno che il debug USB e il debug wireless restino attivi</string>
@@ -92,9 +93,9 @@
     <string name="pair_again_detail">Se il servizio di registrazione non si avvia più. Registrazioni e impostazioni restano</string>
     <string name="off_wifi">Continua a registrare senza Wi-Fi</string>
     <string name="off_wifi_detail">Lascia attivo il debug USB, così il servizio di registrazione resta attivo quando il Wi-Fi si disconnette. Alcune app bancarie non si aprono finché è attivo</string>
-    <string name="off_wifi_needs_restart">Richiede Avvio dopo il riavvio, così One Recorder può lasciare attivo il debug USB</string>
     <string name="stopped_title">Registrazione di entrambe le parti interrotta</string>
     <string name="stopped_detail">Il Wi-Fi è tornato, ma il servizio di registrazione non è riuscito ad avviarsi da solo. Tocca per riavviarlo. Il Debug wireless richiede questa rete consentita: Consenti sempre su questa rete</string>
+    <string name="stopped_wireless_off">Questo telefono non lascia che One Recorder riattivi da solo il Debug wireless. Tocca, attivalo in Opzioni sviluppatore (tocca 7 volte Numero build se sono nascoste), poi torna indietro: il servizio di registrazione si riavvia</string>
     <string name="version">One Recorder %1$s</string>
     <string name="section_about">Informazioni</string>
     <string name="update_title">Aggiornamento software</string>

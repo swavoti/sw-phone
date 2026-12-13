@@ -9,10 +9,13 @@ import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import com.syedarhamraza.recorder.RecLog
 import com.syedarhamraza.recorder.R
@@ -79,6 +82,8 @@ object ShellHelper {
         private set
 
     fun wirelessOn(context: Context) = global(context, ADB_WIFI) == 1
+
+    fun usbOn(context: Context) = global(context, Settings.Global.ADB_ENABLED) == 1
 
     /** One Recorder can switch Wireless debugging on after a reboot (granted by the helper's first start). */
     fun canRestart(context: Context) =
@@ -190,13 +195,32 @@ object ShellHelper {
 
     private fun global(context: Context, key: String) = Settings.Global.getInt(context.contentResolver, key, 0)
 
+    private fun debugging(context: Context) = "Developer options ${global(context, DEV_OPTIONS)}, " +
+        "USB debugging ${global(context, Settings.Global.ADB_ENABLED)}, Wireless debugging ${global(context, ADB_WIFI)}"
+
+    /** Logs each change to Developer options and debugging while this process lives, ours or the phone's: what went off, and when. */
+    fun watchDebugging(context: Context) {
+        var last = debugging(context)
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                val now = debugging(context)
+                if (now != last) RecLog.w("settings: $now")
+                last = now
+            }
+        }
+        listOf(DEV_OPTIONS, Settings.Global.ADB_ENABLED, ADB_WIFI).forEach {
+            context.contentResolver.registerContentObserver(Settings.Global.getUriFor(it), false, observer)
+        }
+    }
+
     private fun putGlobal(context: Context, key: String, value: Int) =
         runCatching { Settings.Global.putInt(context.contentResolver, key, value) }.isSuccess
 
     /**
      * Developer options and debugging go off while the helper runs (Setup's switch, and the phone
      * allows it). Without WRITE_SECURE_SETTINGS (ColorOS refuses shell's pm grant unless Disable
-     * system optimization is on) the running helper switches them instead.
+     * system optimization, before Android 17 Disable permission monitoring, is on) the running
+     * helper switches them instead.
      */
     fun hiding(context: Context) =
         RecorderSettings.hideDeveloperOptions(context) && !RecorderSettings.hideUnsupported(context) &&
@@ -244,6 +268,8 @@ object ShellHelper {
             // The helper ends with Wireless debugging when Wi-Fi goes: start it again when Wi-Fi is back.
             waitForWifi(context)
             context.getSystemService(NotificationManager::class.java).cancel(STOPPED_NOTIFICATION)
+            // Without the grant nothing could start it again once Wi-Fi goes: USB debugging keeps it alive.
+            if (!canRestart(context) && RecorderSettings.keepRecordingOffWifi(context)) keepUsbDebugging(context, true)
         }
         RecordingsProvider.notifyStatus(context)
         return ok
@@ -301,7 +327,7 @@ object ShellHelper {
         }
     }
 
-    /** Lets One Recorder switch Wireless debugging on by itself after a reboot. ColorOS refuses it until Disable system optimization is on. */
+    /** Lets One Recorder switch Wireless debugging on by itself after a reboot. ColorOS refuses it until Disable system optimization (Disable permission monitoring before Android 17) is on. */
     private fun grant(context: Context, adb: Adb) {
         adb.shell("pm grant ${context.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}")
     }
@@ -343,7 +369,16 @@ object ShellHelper {
      */
     fun hideNow(context: Context): Boolean {
         // Only Developer options: with nothing to switch debugging back on, turning it off could end the helper for good.
-        if (!canRestart(context)) return ask(context, "hide")
+        if (!canRestart(context)) {
+            val asked = ask(context, "hide")
+            // ColorOS turns Wireless debugging off with Developer options and forgets its paired keys: nothing can put them back.
+            Thread.sleep(3000)
+            val alive = running(context)
+            RecLog.w("hide (helper, no grant): asked $asked, helper ${if (alive) "still running" else "ended: no more hiding on this phone"}")
+            if (alive) return asked
+            RecorderSettings.setHideUnsupported(context, true)
+            return false
+        }
         if (!turnOff(context, DEV_OPTIONS)) {
             RecorderSettings.setHideUnsupported(context, true)
             return false
@@ -371,7 +406,7 @@ object ShellHelper {
         putGlobal(context, key, 0)
         Thread.sleep(1500)
         val alive = running(context)
-        RecLog.i("$key off: helper ${if (alive) "still running" else "ended, turning it back on"}")
+        RecLog.w("$key off: helper ${if (alive) "still running" else "ended, turning it back on"}")
         if (alive) return true
         putGlobal(context, key, was)
         return false
@@ -379,20 +414,32 @@ object ShellHelper {
 
     /**
      * Settings' Keep recording away from Wi-Fi: USB debugging keeps adbd, and so the helper,
-     * running once Wi-Fi (and with it Wireless debugging) is gone. Switching it on may restart
-     * adbd, so a helper that ends with it is started again.
+     * running once Wi-Fi (and with it Wireless debugging) is gone. Switching it may restart adbd,
+     * so a helper that ends with it is started again (Wireless debugging is still on). Without the
+     * grant the running helper switches it, and off only while [hiding], as [hideNow] would.
      */
+    @Synchronized
     fun keepUsbDebugging(context: Context, on: Boolean) {
-        if (!on) {
+        if (!on && (canRestart(context) || !hiding(context))) {
             if (hiding(context) && running(context)) hideNow(context)
             return
         }
-        if (!canRestart(context) || global(context, Settings.Global.ADB_ENABLED) == 1) return
-        val wasRunning = running(context)
-        putGlobal(context, Settings.Global.ADB_ENABLED, 1)
-        Thread.sleep(1500)
-        if (wasRunning && !running(context)) start(context)
+        val value = if (on) 1 else 0
+        if (switchingUsb || global(context, Settings.Global.ADB_ENABLED) == value) return
+        switchingUsb = true
+        try {
+            val wasRunning = running(context)
+            // A helper that ends with adbd may not get to answer: check it either way.
+            if (!putGlobal(context, Settings.Global.ADB_ENABLED, value)) ask(context, if (on) "usb" else "nousb")
+            Thread.sleep(1500)
+            if (wasRunning && !running(context)) start(context)
+        } finally {
+            switchingUsb = false
+        }
     }
+
+    /** The start [keepUsbDebugging] makes mustn't switch it again: a phone that turns it back off would loop. */
+    private var switchingUsb = false
 
     /** Setup's Pair again: back to the pairing steps, keeping the key (pairing it again re-trusts it). */
     fun forgetPairing(context: Context) {
@@ -456,19 +503,25 @@ object ShellHelper {
         waitForWifi(context)
         val retrying = Watchdog.retrySoon(context)
         RecLog.w("restart failed: ${problem(context)}, Wireless debugging now ${wirelessOn(context)}, ${if (retrying) "trying again soon" else "no tries left"}")
-        // Only once the tries are used up: one that works soon after a reboot needs no tap.
-        if (!retrying) notifyStopped(context)
+        // Only once the tries are used up: one that works soon after a reboot needs no tap. Without
+        // the grant only the user can switch Wireless debugging back on, so ask at once.
+        if (!retrying || (!canRestart(context) && !wirelessOn(context))) notifyStopped(context)
     }
 
     private fun notifyStopped(context: Context) {
-        val open = PendingIntent.getActivity(
-            context, 3, Intent(context, com.syedarhamraza.recorder.SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        val setup = Intent(context, com.syedarhamraza.recorder.SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Only the user can switch it on: Wireless debugging opens over Setup, which starts the helper on the way back.
+        val manual = !canRestart(context) && !wirelessOn(context)
+        val open = PendingIntent.getActivities(
+            context, 3, if (manual) arrayOf(setup, wirelessDebuggingIntent().setFlags(0)) else arrayOf(setup), // in Setup's task
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val detail = context.getString(if (manual) R.string.stopped_wireless_off else R.string.stopped_detail)
         context.getSystemService(NotificationManager::class.java).notify(STOPPED_NOTIFICATION, builder(context)
             .setContentTitle(context.getString(R.string.stopped_title))
-            .setContentText(context.getString(R.string.stopped_detail))
-            .setStyle(Notification.BigTextStyle().bigText(context.getString(R.string.stopped_detail)))
+            .setContentText(detail)
+            .setStyle(Notification.BigTextStyle().bigText(detail))
+            .setOnlyAlertOnce(true) // posted again on every Wi-Fi return and retry
             .setContentIntent(open).setAutoCancel(true).build())
     }
 

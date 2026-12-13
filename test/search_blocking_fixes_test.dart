@@ -95,10 +95,10 @@ void main() {
         expect(screen.contains(rect.topLeft) && screen.contains(rect.bottomRight), isTrue, reason: '$tip at $rect');
         expect(rect.overlaps(tabs), isFalse, reason: '$tip at $rect, tabs at $tabs');
       }
-      // Scrolled, the small title shows only where the tabs leave it room.
+      // Scrolled, the title docks in the bar only where the tabs leave it room.
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
       await tester.pumpAndSettle();
-      final title = find.descendant(of: find.byType(HeaderTitle), matching: find.byType(Text));
+      final title = find.descendant(of: find.byType(ShiftingTitle), matching: find.byType(Text));
       if (title.evaluate().isNotEmpty) {
         expect(tester.getRect(title).right, lessThan(tabs.left), reason: 'title under the tabs at $size');
       }

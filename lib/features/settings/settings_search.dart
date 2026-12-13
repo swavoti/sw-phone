@@ -1,18 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_info.dart';
-import '../../app/layout.dart';
 import '../../core/prefs/dialer_prefs.dart';
 import '../../core/telecom/telecom_bridge.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/one_ui_scroll.dart';
 import '../../theme/one_ui_theme.dart';
-import '../../widgets/call_glass.dart';
 import '../../widgets/one_ui_group_card.dart';
-import '../../widgets/one_ui_status_bar_scrim.dart';
-import '../../widgets/search_bar_row.dart';
 import '../blocking/blocking_screen.dart';
+import '../search/search_screen.dart';
 import '../keypad/speed_dial_screen.dart';
+import '../keypad/t9.dart';
 import 'about_screen.dart';
 import 'backup_screen.dart';
 import 'call_recording_screen.dart';
@@ -58,7 +55,14 @@ List<SettingsEntry> settingsIndex(AppLocalizations l10n, {bool recorder = false,
     l10n.incomingCallReminders,
     page(const IncomingCallRemindersScreen()),
     subtitle: l10n.incomingCallsSubtitle,
-    rows: [l10n.announceCalls, l10n.flashOnCall],
+    rows: [l10n.flashOnCall],
+  );
+  add(
+    '$calls › ${l10n.incomingCallReminders}',
+    l10n.announceCalls,
+    page(const AnnounceCallsScreen()),
+    subtitle: l10n.announceCallsSubtitle,
+    rows: [l10n.whenToAnnounce, l10n.announceOnBluetooth, l10n.announceOnHeadphones],
   );
   add(
     calls,
@@ -88,7 +92,7 @@ List<SettingsEntry> settingsIndex(AppLocalizations l10n, {bool recorder = false,
     subtitle: l10n.vipCallsSubtitle,
     rows: [l10n.vipRing, l10n.vipFavourites, l10n.vipContacts],
   );
-  if (recorder) add(calls, l10n.callRecording, page(const CallRecordingScreen()));
+  if (recorder) add(calls, l10n.callRecording, page(const CallRecordingScreen()), subtitle: l10n.callRecordingSubtitle);
 
   final making = l10n.sectionMakingCalls;
   add(
@@ -109,19 +113,24 @@ List<SettingsEntry> settingsIndex(AppLocalizations l10n, {bool recorder = false,
     l10n.keypadSettings,
     page(const KeypadSettingsScreen()),
     subtitle: l10n.keypadSettingsSubtitle,
-    rows: [l10n.keypadSimButtons],
+    rows: [l10n.keypadSimButtons, l10n.simpleKeypad],
   );
   entries.add(SettingsEntry(l10n.speedDial, '$making › ${l10n.keypadSettings}', page(const SpeedDialScreen())));
 
   final blocking = l10n.sectionBlocking;
-  add(blocking, l10n.blockAndFilter, page(const BlockingScreen()), rows: [l10n.blocklist, l10n.allowlist]);
+  add(
+    blocking,
+    l10n.blockAndFilter,
+    page(const BlockingScreen()),
+    subtitle: l10n.blockAndFilterSubtitle,
+    rows: [l10n.blocklist, l10n.allowlist],
+  );
   add(
     '$blocking › ${l10n.blockAndFilter}',
     l10n.blockCalls,
     page(const BlockCallsScreen()),
     rows: [l10n.blockUnknown, l10n.blockNonContacts],
   );
-  add(blocking, l10n.callerIdentification, system('defaultApps'), subtitle: l10n.callerIdSpamApp);
 
   final display = l10n.sectionDisplay;
   add(
@@ -135,19 +144,21 @@ List<SettingsEntry> settingsIndex(AppLocalizations l10n, {bool recorder = false,
       SettingsEntry(l10n.glassSettings, '$display › ${l10n.displayAndEffects}', page(const GlassSettingsScreen())),
     );
   }
-  add(display, l10n.settingsLanguageHeader, page(const LanguageScreen()), rows: [l10n.settingsAppLanguage]);
+  add(
+    display,
+    l10n.settingsLanguageHeader,
+    page(const LanguageScreen()),
+    rows: [l10n.settingsAppLanguage, if (hasLocalKeyLetters(l10n.localeName)) l10n.keypadLatinLetters],
+  );
 
   final sys = l10n.sectionSystem;
   add(
     sys,
     l10n.navContacts,
     page(const ContactsSettingsScreen()),
+    subtitle: l10n.contactsSettingsSubtitle,
     rows: [l10n.manageContacts, l10n.googleContactsSync],
   );
-  add(sys, l10n.notifications, system('notifications'));
-  add(sys, l10n.defaultApps, system('defaultApps'));
-  add(sys, l10n.carrierSettings, system('carrier'), subtitle: l10n.carrierSettingsSubtitle);
-  if (appCallLog) add(sys, l10n.callsFromOtherApps, system('voipCallLog'), subtitle: l10n.callsFromOtherAppsSubtitle);
   add(
     sys,
     l10n.backUpRestore,
@@ -155,141 +166,70 @@ List<SettingsEntry> settingsIndex(AppLocalizations l10n, {bool recorder = false,
     subtitle: l10n.backUpRestoreSubtitle,
     rows: [l10n.backUpNow, l10n.autoBackup],
   );
+  add(
+    sys,
+    l10n.androidSettings,
+    page(AndroidSettingsScreen(appCallLog: appCallLog)),
+    subtitle: l10n.androidSettingsSubtitle,
+  );
+  final android = '$sys › ${l10n.androidSettings}';
+  add(android, l10n.notifications, system('notifications'));
+  add(android, l10n.defaultApps, system('defaultApps'));
+  add(android, l10n.callerIdentification, system('defaultApps'), subtitle: l10n.callerIdSpamApp);
+  add(android, l10n.carrierSettings, system('carrier'), subtitle: l10n.carrierSettingsSubtitle);
+  if (appCallLog) {
+    add(android, l10n.callsFromOtherApps, system('voipCallLog'), subtitle: l10n.callsFromOtherAppsSubtitle);
+  }
 
   final top = l10n.callSettings;
   add(top, l10n.softwareUpdate, SoftwareUpdateScreen.open);
-  add(top, l10n.supportOneDialer, page(const SupportScreen()), rows: [l10n.leaveATip]);
+  add(top, l10n.supportOneDialer, page(const SupportScreen()), rows: [l10n.leaveATip, l10n.rateOnPlay, l10n.shareApp]);
   add(top, l10n.helpFeedback, page(const HelpFeedbackScreen()));
   add(top, l10n.privacyPolicy, (_) => TelecomBridge.instance.openSystemSettings('url:${AppInfo.privacyPolicyUrl}'));
   add(top, l10n.aboutOneDialer, page(const AboutScreen()));
   return entries;
 }
 
-/// The glass search pill at the top of Settings; opens [SettingsSearchScreen].
-class SettingsSearchPill extends StatelessWidget {
-  const SettingsSearchPill({super.key, required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-    child: Semantics(
-      button: true,
-      child: CallGlass(
-        radius: 24,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const StadiumBorder(),
-          child: SizedBox(
-            height: 48,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, size: 26, color: context.palette.textSecondary),
-                  const SizedBox(width: 10),
-                  Text(
-                    context.l10n.searchSettings,
-                    style: TextStyle(fontSize: 17, color: context.palette.textSecondary),
-                  ),
-                ],
+/// Settings' search results: every page and row whose title or subtitle has the query, as
+/// title over where it lives.
+SearchResults settingsSearchResults({bool recorder = false, bool appCallLog = false}) => (context, query) {
+  final l10n = context.l10n;
+  final q = query.toLowerCase();
+  if (q.isEmpty) return const [];
+  final hits = settingsIndex(
+    l10n,
+    recorder: recorder,
+    appCallLog: appCallLog,
+  ).where((e) => e.title.toLowerCase().contains(q) || (e.subtitle?.toLowerCase().contains(q) ?? false)).toList();
+  return [
+    SliverToBoxAdapter(
+      child: hits.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.only(top: 48),
+              child: Text(
+                l10n.noResultsFound,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, color: context.palette.textSecondary),
               ),
+            )
+          : OneUIGroupCard(
+              items: [
+                for (final e in hits) OneUIGroupItem(title: e.title, subtitle: e.path, onTap: () => e.open(context)),
+              ],
             ),
-          ),
-        ),
-      ),
     ),
-  );
-}
+  ];
+};
 
-/// Settings › Search: the field across the top (as Calls search), matches as title over path.
-class SettingsSearchScreen extends StatefulWidget {
+/// Settings › Search on its own page; Settings opens it with [openSearch], out of its search button.
+class SettingsSearchScreen extends StatelessWidget {
   const SettingsSearchScreen({super.key, this.recorder = false, this.appCallLog = false});
 
   final bool recorder, appCallLog;
 
   @override
-  State<SettingsSearchScreen> createState() => _SettingsSearchScreenState();
-}
-
-class _SettingsSearchScreenState extends State<SettingsSearchScreen> {
-  final _query = TextEditingController();
-
-  @override
-  void dispose() {
-    _query.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final padding = MediaQuery.paddingOf(context);
-    final l10n = context.l10n;
-    return Scaffold(
-      body: Stack(
-        children: [
-          ValueListenableBuilder(
-            valueListenable: _query,
-            builder: (context, value, _) {
-              final q = value.text.trim().toLowerCase();
-              final hits = q.isEmpty
-                  ? const <SettingsEntry>[]
-                  : settingsIndex(l10n, recorder: widget.recorder, appCallLog: widget.appCallLog)
-                        .where(
-                          (e) => e.title.toLowerCase().contains(q) || (e.subtitle?.toLowerCase().contains(q) ?? false),
-                        )
-                        .toList();
-              return CustomScrollView(
-                physics: const OneUIScrollPhysics(),
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      padding.top + 8 + 48 * headerScale(context) + 16,
-                      16,
-                      padding.bottom + 32,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: q.isEmpty
-                          ? const SizedBox.shrink()
-                          : hits.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.only(top: 48),
-                              child: Text(
-                                l10n.noResultsFound,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 16, color: context.palette.textSecondary),
-                              ),
-                            )
-                          : OneUIGroupCard(
-                              items: [
-                                for (final e in hits)
-                                  OneUIGroupItem(title: e.title, subtitle: e.path, onTap: () => e.open(context)),
-                              ],
-                            ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const Positioned(left: 0, right: 0, top: 0, child: OneUIStatusBarScrim()),
-          Positioned(
-            left: 16,
-            right: 16,
-            top: padding.top + 8,
-            child: HeaderScaled(
-              child: SearchBarRow(
-                controller: _query,
-                hint: l10n.searchSettings,
-                onCancel: () => Navigator.of(context).maybePop(),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SearchScreen(
+    hint: context.l10n.searchSettings,
+    results: settingsSearchResults(recorder: recorder, appCallLog: appCallLog),
+  );
 }

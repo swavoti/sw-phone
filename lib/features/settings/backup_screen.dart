@@ -181,7 +181,7 @@ class _BackupScreenState extends State<BackupScreen> {
         if (failed)
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-            child: Text(l10n.backupFailed, style: secondary.copyWith(color: OneUITheme.accentRed)),
+            child: Text(l10n.backupFailed, style: secondary.copyWith(color: context.palette.error)),
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),

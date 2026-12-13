@@ -68,6 +68,7 @@
     <string name="hide_dev">Geliştirici seçeneklerini kapat</string>
     <string name="hide_dev_detail">Kayıt hizmeti başladıktan sonra Geliştirici seçenekleri, USB ve Kablosuz hata ayıklama kapanır, böylece bankacılık uygulamaları açılır. Kayıt çalışmaya devam eder</string>
     <string name="setup_restart_blocked">Bu telefon reddetti. ColorOS\'ta Geliştirici seçenekleri › Sistem optimizasyonunu devre dışı bırak\'ı açın, sonra buraya dokunun</string>
+    <string name="setup_restart_blocked_monitoring">Bu telefon reddetti. ColorOS\'ta Geliştirici seçenekleri › İzin izlemeyi devre dışı bırak\'ı açın, sonra buraya dokunun</string>
     <string name="hide_dev_keep_wireless">Kayıt hizmeti başladıktan sonra Geliştirici seçenekleri ve USB hata ayıklama kapanır, böylece çoğu bankacılık uygulaması açılır. Bu telefonda Kablosuz hata ayıklama açık kalmalı</string>
     <string name="hide_dev_keep_usb">Kayıt hizmeti başladıktan sonra Geliştirici seçenekleri kapanır, böylece birçok bankacılık uygulaması açılır. Bu telefonda USB hata ayıklama açık kalmalı</string>
     <string name="hide_dev_keep_both">Kayıt hizmeti başladıktan sonra Geliştirici seçenekleri kapanır, böylece bazı bankacılık uygulamaları açılır. Bu telefonda USB ve Kablosuz hata ayıklama açık kalmalı</string>
@@ -92,9 +93,9 @@
     <string name="pair_again_detail">Kayıt hizmeti artık başlamıyorsa. Kayıtlarınız ve ayarlarınız kalır</string>
     <string name="off_wifi">Wi-Fi olmadan kaydetmeye devam et</string>
     <string name="off_wifi_detail">USB hata ayıklamayı açık tutar, böylece Wi-Fi gidince kayıt hizmeti çalışmaya devam eder. Açıkken bazı bankacılık uygulamaları açılmaz</string>
-    <string name="off_wifi_needs_restart">Yeniden başlatmadan sonra başlat gerekir; böylece One Recorder USB hata ayıklamayı açık tutabilir</string>
     <string name="stopped_title">İki taraflı kayıt durdu</string>
     <string name="stopped_detail">Wi-Fi geri geldi ama kayıt hizmeti kendiliğinden başlayamadı. Yeniden başlatmak için dokunun. Kablosuz hata ayıklama bu ağa izin verilmesini ister: Bu ağda her zaman izin ver</string>
+    <string name="stopped_wireless_off">Bu telefon, One Recorder\'ın Kablosuz hata ayıklamayı kendiliğinden yeniden açmasına izin vermiyor. Dokunun, Geliştirici seçeneklerinden açın (gizliyse Yapım numarası\'na 7 kez dokunun), sonra geri dönün: kayıt hizmeti yeniden başlar</string>
     <string name="version">One Recorder %1$s</string>
     <string name="section_about">Hakkında</string>
     <string name="update_title">Yazılım güncellemesi</string>

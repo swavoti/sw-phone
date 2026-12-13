@@ -20,12 +20,16 @@ object AppLock {
     /** Set while one of our own pickers or the unlock prompt covers the app: that's not leaving it. */
     var expectReturn = false
 
+    /** The last [setSecure], put back on each new main window (the engine outlives the activity). */
+    var secure = false
+
     /** App lock needs a screen lock: without one, the prompt would have nothing to ask. */
     fun available(context: Context): Boolean =
         context.getSystemService(KeyguardManager::class.java).isDeviceSecure
 
     /** Hides the app from the recents thumbnail (and, before Android 13, from screenshots). */
     fun setSecure(activity: Activity, on: Boolean) {
+        secure = on
         if (Build.VERSION.SDK_INT >= 33) {
             activity.setRecentsScreenshotEnabled(!on)
         } else if (on) {

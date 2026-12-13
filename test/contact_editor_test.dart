@@ -59,7 +59,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(telecom, null);
   });
 
-  Future<void> open(WidgetTester tester, {String? contactId, String? number}) async {
+  Future<void> open(WidgetTester tester, {String? contactId, String? number, Rect? growFrom}) async {
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -69,7 +69,12 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () async {
-                final result = await openContactEditor(context, contactId: contactId, number: number);
+                final result = await openContactEditor(
+                  context,
+                  contactId: contactId,
+                  number: number,
+                  growFrom: growFrom,
+                );
                 if (context.mounted && result != null) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result)));
                 }
@@ -207,6 +212,23 @@ void main() {
     await tester.pump();
     expect(canPop(), isTrue);
     await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactEditorScreen), findsNothing);
+  });
+
+  testWidgets('grown out of the + button, back closes it like Cancel, shrinking back into it', (tester) async {
+    accounts.complete(<Object?>[]);
+    await open(tester, growFrom: const Rect.fromLTWH(700, 500, 56, 56));
+    await tester.pumpAndSettle();
+    bool canPop() => tester.widget<PopScope<Object?>>(find.byWidgetPredicate((w) => w is PopScope)).canPop;
+    // Back never drags it: it goes to the editor, which closes it as Cancel does.
+    expect(canPop(), isFalse);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('grow-cover')), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byType(ContactEditorScreen), findsNothing);
   });

@@ -69,6 +69,7 @@ object Vault {
     @Synchronized
     private fun load(context: Context): JSONObject {
         doc?.let { return it }
+        NumberKey.attach(context) // before index(): its keys need the home country
         val atomic = file(context)
         val loaded = if (!atomic.baseFile.exists()) {
             JSONObject().put("contacts", JSONArray()).put("calls", JSONArray())

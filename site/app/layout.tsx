@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
+import { LANGS, RTL } from "@/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,8 +23,8 @@ export const viewport: Viewport = {
 
 // Before first paint: mark that scripts run (so entrances may start hidden), and start people who ask their
 // system for less transparency at Off effects.
-// It also sets the page's language from its path (/one-dialer/de/...), since one root layout serves every language.
-const BOOT = `var d=document.documentElement,l=location.pathname.split("/")[2];if(["it","ru","es","tr","de"].indexOf(l)>=0)d.lang=l;document.documentElement.classList.add("js");if(matchMedia("(prefers-reduced-transparency: reduce)").matches)document.documentElement.dataset.fx="off"`;
+// It also sets the page's language and direction from its path (/one-dialer/de/...), since one root layout serves every language.
+const BOOT = `var d=document.documentElement,l=location.pathname.split("/")[2];if(${JSON.stringify(LANGS.filter((l) => l !== "en"))}.indexOf(l)>=0)d.lang=l;if(${JSON.stringify(RTL)}.indexOf(l)>=0)d.dir="rtl";document.documentElement.classList.add("js");if(matchMedia("(prefers-reduced-transparency: reduce)").matches)document.documentElement.dataset.fx="off"`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -42,6 +42,14 @@ body {
   overflow-x: clip;
 }
 
+/* Arabic letters join, so tracking would pull them apart. Unlayered, so it wins over Tailwind's tracking-*. */
+:lang(ar) {
+  letter-spacing: normal;
+}
+:lang(ar) * {
+  letter-spacing: normal;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--color-green) 55%, transparent);
   color: #fff;
@@ -129,11 +137,14 @@ body {
     display: none;
   }
 
-  /* A text link whose underline draws in from the left. */
+  /* A text link whose underline draws in from its start (the left, or the right in Arabic). */
   .link {
     background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
     padding-bottom: 2px;
     transition: background-size 0.5s var(--ease-settle), color 0.3s;
+  }
+  [dir="rtl"] .link {
+    background-position: 100% 100%;
   }
   .link:hover {
     background-size: 100% 1px;
@@ -172,7 +183,7 @@ body {
   .stage-word {
     position: absolute;
     top: var(--words-top);
-    left: var(--pad);
+    inset-inline-start: var(--pad);
     font-size: var(--word);
     font-weight: 700;
     line-height: 0.86;
@@ -194,7 +205,8 @@ body {
   }
   .slab {
     position: absolute;
-    left: calc(var(--slab-x) - var(--slab-h) / 4);
+    /* Logical, like the words and copy, so the whole stage mirrors right to left (--slab-x counts from the start). */
+    inset-inline-start: calc(var(--slab-x) - var(--slab-h) / 4);
     top: calc(var(--slab-y) - var(--slab-h) / 2);
     width: calc(var(--slab-h) / 2);
     height: var(--slab-h);
@@ -228,7 +240,7 @@ body {
   }
   .stage-copy {
     position: absolute;
-    left: var(--pad);
+    inset-inline-start: var(--pad);
     bottom: var(--pad);
     width: min(380px, calc(var(--slab-x) - var(--slab-h) / 4 - var(--pad) - 32px));
   }
@@ -239,7 +251,7 @@ body {
   }
   .stage-index {
     position: absolute;
-    right: var(--pad);
+    inset-inline-end: var(--pad);
     bottom: var(--pad);
   }
 
@@ -267,12 +279,16 @@ body {
     h1.stage-word [data-seg] {
       display: block;
     }
+    /* The screen dashes get their own row under the Play button: side by side, a longer label (Russian) ran under them. */
     .stage-copy {
-      right: var(--pad);
+      inset-inline-end: var(--pad);
+      bottom: calc(var(--pad) + 34px);
       width: auto;
     }
     .stage-index {
-      bottom: calc(var(--pad) + 4px);
+      inset-inline-end: auto;
+      inset-inline-start: calc(var(--pad) - 8px);
+      bottom: calc(var(--pad) - 10px);
     }
   }
 
@@ -305,6 +321,9 @@ body {
   .seg-thumb {
     transform: translateX(calc(var(--i) * 100%));
     transition: transform 0.7s var(--ease-spring);
+  }
+  [dir="rtl"] .seg-thumb {
+    transform: translateX(calc(var(--i) * -100%));
   }
 
   /* Rows that light up under the pointer (--gx/--gy, set by Motion). */
@@ -399,7 +418,7 @@ body {
   .guide ul,
   .guide ol {
     margin-top: 1.1em;
-    padding-left: 1.4em;
+    padding-inline-start: 1.4em;
     color: var(--color-ink-2);
   }
   .guide ul {
@@ -424,12 +443,14 @@ body {
     font-weight: 600;
     color: var(--color-ink);
   }
-  .policy a {
+  .policy a,
+  .faq p a {
     color: var(--color-accent);
     text-decoration: underline 1px;
     text-underline-offset: 4px;
   }
-  .policy a:hover {
+  .policy a:hover,
+  .faq p a:hover {
     color: var(--color-ink);
   }
   .policy table {
@@ -441,7 +462,7 @@ body {
   }
   .policy th {
     padding-bottom: 0.75rem;
-    text-align: left;
+    text-align: start;
     font-size: 14px;
     font-weight: 500;
   }
@@ -452,7 +473,7 @@ body {
   }
   .policy td:first-child {
     width: 34%;
-    padding-right: 1.5rem;
+    padding-inline-end: 1.5rem;
   }
   @media (max-width: 639px) {
     .policy thead {

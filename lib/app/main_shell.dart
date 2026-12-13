@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -18,6 +19,7 @@ import 'full_screen_prompt.dart';
 import 'layout.dart';
 import 'return_to_call_banner.dart';
 import 'official_build.dart';
+import 'reduce_effects_prompt.dart';
 import 'sideload_warning.dart';
 import '../l10n/l10n.dart';
 
@@ -38,6 +40,8 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   final _input = ValueNotifier('');
   final _keypadOpen = ValueNotifier(true);
+  // While New contact is out of the + (the card is the button).
+  final _addHidden = ValueNotifier(false);
   int _tab = 0;
   final _backdrop = BackdropKey();
 
@@ -87,6 +91,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           .then((_) => mounted ? noteIfUnofficial(context) : null)
           .then((_) => mounted ? askForFullScreen(context) : null);
     });
+    OneUIEffectsController.instance.suggestReduce.addListener(_suggestReduce);
+  }
+
+  void _suggestReduce() {
+    if (mounted) suggestReducedEffects(context);
   }
 
   void _contactAction(Map<Object?, Object?> action) {
@@ -135,8 +144,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     TelecomBridge.instance.onDialIntent = null;
     TelecomBridge.instance.onOpenRecents = null;
     TelecomBridge.instance.onContactAction = null;
+    OneUIEffectsController.instance.suggestReduce.removeListener(_suggestReduce);
     _input.dispose();
     _keypadOpen.dispose();
+    _addHidden.dispose();
     super.dispose();
   }
 
@@ -212,8 +223,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                             key: const ValueKey('action'),
                             icon: Icons.add_rounded,
                             tooltip: context.l10n.createContact,
-                            // New contact rises from the bottom, like the keypad sheet.
-                            onPressed: () => openContactEditor(context, rise: true),
+                            // New contact grows out of the button, as on ColorOS 17.
+                            hidden: _addHidden,
+                            onPressedAt: (at) => openContactEditor(context, growFrom: at, hiding: _addHidden),
                           )
                         : _keypadOpen.value
                         ? null
@@ -236,33 +248,66 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
 /// The green round button beside the nav bar, lit like the keypad's Call button.
 class _RoundAction extends StatelessWidget {
-  const _RoundAction({super.key, required this.icon, required this.tooltip, required this.onPressed});
+  const _RoundAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    this.onPressed,
+    this.onPressedAt,
+    this.hidden,
+  }) : assert((onPressed == null) != (onPressedAt == null));
   final IconData icon;
-  final String tooltip;
-  final VoidCallback onPressed;
 
-  static const _green = OneUITheme.callGreen;
+  /// Hides the button while true (a page grown out of it stands in for it).
+  final ValueListenable<bool>? hidden;
+  static final _shown = ValueNotifier(false);
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  /// Like [onPressed], given where the button is in the navigator, for a page that grows out of it.
+  final void Function(Rect at)? onPressedAt;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.square(
-      dimension: kFloatingNavBarHeight,
-      child: LitButton(
-        color: _green,
-        shape: const CircleBorder(),
-        child: FloatingActionButton(
-          heroTag: null,
-          tooltip: tooltip,
-          backgroundColor: Colors.transparent,
-          foregroundColor: Colors.white,
+    // Always wrapped, so switching tabs keeps the button and cross-fades its icon.
+    return ValueListenableBuilder<bool>(
+      valueListenable: hidden ?? _shown,
+      child: _button(context),
+      builder: (context, hidden, button) => Opacity(opacity: hidden ? 0 : 1, child: button),
+    );
+  }
+
+  Widget _button(BuildContext context) {
+    // Builder: the press measures the slot, not the button, which the press has swollen by then.
+    return Builder(
+      builder: (slot) => SizedBox.square(
+        dimension: kFloatingNavBarHeight,
+        child: LitButton(
+          color: context.palette.green,
           shape: const CircleBorder(),
-          elevation: 0,
-          highlightElevation: 0,
-          onPressed: onPressed,
-          // Switching tabs keeps the button and cross-fades its icon.
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: CallGlyph(icon, key: ValueKey(icon), size: icon == Icons.add_rounded ? 42 : 34),
+          child: FloatingActionButton(
+            heroTag: null,
+            tooltip: tooltip,
+            backgroundColor: Colors.transparent,
+            foregroundColor: Colors.white,
+            shape: const CircleBorder(),
+            elevation: 0,
+            highlightElevation: 0,
+            onPressed:
+                onPressed ??
+                () {
+                  final box = slot.findRenderObject()! as RenderBox;
+                  final navigator = Navigator.of(context).context.findRenderObject();
+                  // Through any scale above it (the bar's display size), size included.
+                  final at = MatrixUtils.transformRect(box.getTransformTo(navigator), Offset.zero & box.size);
+                  // The 56 dp button drawn centred in the 58 dp slot.
+                  onPressedAt!(at.deflate(at.width / kFloatingNavBarHeight));
+                },
+            // Switching tabs keeps the button and cross-fades its icon.
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: CallGlyph(icon, key: ValueKey(icon), size: icon == Icons.add_rounded ? 42 : 34),
+            ),
           ),
         ),
       ),

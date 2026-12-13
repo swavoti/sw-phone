@@ -15,7 +15,7 @@ import '../core/haptics/haptics.dart';
 class OneUISwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
-  final Color activeTrackColor;
+  final Color? activeTrackColor;
 
   /// Defaults to a dark slate on dark pages and ColorOS's light grey on light ones.
   final Color? inactiveTrackColor;
@@ -24,7 +24,7 @@ class OneUISwitch extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
-    this.activeTrackColor = OneUITheme.accentBlue,
+    this.activeTrackColor,
     this.inactiveTrackColor,
   });
 
@@ -47,8 +47,8 @@ class OneUISwitch extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(11.5),
             color: value
-                ? activeTrackColor
-                : inactiveTrackColor ?? (context.palette.isLight ? const Color(0xFFD1D1D6) : const Color(0xFF38383A)),
+                ? activeTrackColor ?? context.palette.accent
+                : inactiveTrackColor ?? context.palette.controls,
           ),
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(

@@ -12,6 +12,16 @@ import '../l10n/l10n.dart';
 import 'one_ui_floating_menu.dart';
 import 'one_ui_toast.dart';
 
+/// Runs [open], which hands off to another app (messages, maps, mail, a browser). When no app
+/// takes it, a toast says so instead of the tap failing.
+Future<void> openOrToast(BuildContext context, Future<void> Function() open) async {
+  try {
+    await open();
+  } on PlatformException {
+    if (context.mounted) OneUIToast.show(context, context.l10n.couldNotOpenApp);
+  }
+}
+
 /// Calls [number]: on [simId] if given, else on the contact's own SIM, else by [rule], the SIM
 /// choice of the way this call was made (Settings › SIM cards: [DialerPrefs.tapSim],
 /// [DialerPrefs.swipeSim]; null or `calls` is [DialerPrefs.simChoice]). When it asks, our SIM menu

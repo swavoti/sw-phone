@@ -114,6 +114,9 @@ class AppLocalizationsTr extends AppLocalizations {
       'Dili Android ayarlarından seçin';
 
   @override
+  String get keypadLatinLetters => 'Tuş takımında ABC göster';
+
+  @override
   String get call => 'Ara';
 
   @override
@@ -295,6 +298,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get couldNotDeleteCalls => 'Arama geçmişi silinemedi. Tekrar deneyin.';
+
+  @override
+  String get couldNotDeleteContacts => 'Kişiler silinemedi. Tekrar deneyin.';
 
   @override
   String get showAllCalls => 'Tüm aramaları göster';
@@ -571,6 +577,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get manageContacts => 'Kişileri yönet';
 
   @override
+  String get reorderFavourites => 'Favorileri sırala';
+
+  @override
   String get contactsAccessMessage =>
       'Kişilerinizi burada görmek ve aramalarda adları göstermek için kişilere erişime izin verin';
 
@@ -624,9 +633,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get couldNotImportContacts => 'Bu kişiler içe aktarılamadı';
-
-  @override
-  String get display => 'Görünüm';
 
   @override
   String get showContactPhotos => 'Kişinin profil resmini göster';
@@ -1018,6 +1024,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get flipCamera => 'Kamerayı çevir';
 
   @override
+  String get swapVideos => 'Videoların yerini değiştir';
+
+  @override
   String get incomingVideo => 'Görüntülü arama';
 
   @override
@@ -1159,17 +1168,29 @@ class AppLocalizationsTr extends AppLocalizations {
   String get always => 'Her zaman';
 
   @override
-  String get onlyWithHeadphones => 'Yalnızca kulaklıkla';
+  String get whenToAnnounce => 'Ne zaman sesli bildirilsin';
+
+  @override
+  String get announceOnBluetooth => 'Bluetooth bağlıyken';
+
+  @override
+  String get announceOnHeadphones => 'Kulaklık takılıyken';
 
   @override
   String get incomingCallReminders => 'Gelen aramalar';
 
   @override
   String get incomingFootnote =>
-      'Yalnızca cihazınızın kilidi açıkken gelen aramalar için geçerlidir.';
+      'Yalnızca telefonun kilidi açıkken gelen aramalar için.';
 
   @override
   String get banner => 'Afiş';
+
+  @override
+  String get answerInBanner => 'Yanıtlanan aramaları afişte tut';
+
+  @override
+  String get answerInBannerSubtitle => 'Arama ekranın üstünde küçük kalır';
 
   @override
   String get fullScreen => 'Tam ekran';
@@ -1191,7 +1212,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get systemFlashSubtitle =>
-      'Birini kapatın, yoksa ikisi de yanıp söner. Ayarlar\'da Bildirimler veya Erişilebilirlik altında bulabilirsiniz';
+      'Birini kapatın, yoksa ikisi de yanıp söner. Bildirimler veya Erişilebilirlik\'e bakın';
 
   @override
   String get swipeUpToAnswer => 'Yanıtlamak için yukarı kaydırın';
@@ -1229,7 +1250,26 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get hideContactNumbersSubtitle =>
-      'Arama ekranında ve Aramalar\'da kayıtlı kişilerin yalnızca adını göster';
+      'Kayıtlı kişilerde yalnızca ad görünür, Aramalar\'da da';
+
+  @override
+  String get callButtonLabels => 'Düğme etiketlerini göster';
+
+  @override
+  String get callButtonLabelsSubtitle =>
+      'Arama ekranındaki düğmelerin altındaki yazılar';
+
+  @override
+  String get callScreenDetails => 'Arama ayrıntılarını göster';
+
+  @override
+  String get callScreenDetailsSubtitle => 'Durum, ülke, HD ve SIM işaretleri';
+
+  @override
+  String get proximitySensor => 'Yakınlık sensörü';
+
+  @override
+  String get proximitySensorSubtitle => 'Telefon kulağındayken ekranı kapatır';
 
   @override
   String get callerPhoto => 'Arayanın fotoğrafı';
@@ -1259,14 +1299,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get answerEndCalls => 'Aramaları yanıtlama ve bitirme';
 
   @override
-  String get vibrateAnswerEnd => 'Aramalar yanıtlanınca/bitince titret';
+  String get vibrateAnswerEnd => 'Arama yanıtlandığında veya bittiğinde titret';
 
   @override
-  String get autoAnswer =>
-      'Harici ses cihazı bağlıyken aramaları otomatik yanıtla';
+  String get autoAnswer => 'Kulaklıkla otomatik yanıt';
 
   @override
-  String get autoAnswerSubtitle => 'Bluetooth ve kablolu kulaklıklar dahil';
+  String get autoAnswerSubtitle => 'Bluetooth veya kablolu';
 
   @override
   String get autoAnswerDelay => 'Otomatik yanıt gecikmesi';
@@ -1279,7 +1318,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get speakerDefaultSubtitle =>
-      'Harici cihazlar bağlıyken geçerli olmaz.';
+      'Kulaklık veya Bluetooth bağlıyken değil';
 
   @override
   String get quickDeclineMessage => 'Hızlı ret mesajı';
@@ -1319,6 +1358,19 @@ class AppLocalizationsTr extends AppLocalizations {
       'Gelen aramalar yalnızca bildirim olarak görünür';
 
   @override
+  String get ringPopupOff => 'Arama açılır pencereleri kapalı';
+
+  @override
+  String get ringPopupOffSubtitle => 'Gelen aramalar ekranda açılamıyor';
+
+  @override
+  String get xiaomiPopupsOff => 'Arama ekranı engellendi';
+
+  @override
+  String get xiaomiPopupsOffSubtitle =>
+      'Diğer izinler\'de kilit ekranı ve açılır pencerelere izin verin';
+
+  @override
   String get blockingPausedShort =>
       'Aramalarınızı başka bir uygulama denetliyor';
 
@@ -1354,10 +1406,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get supportOneDialer => 'One Dialer\'ı destekle';
 
   @override
-  String get supportIntro =>
-      'One Dialer ücretsizdir; reklam içermez ve böyle kalacak. Aramaların, kişilerin ve arama geçmişin telefonundan asla çıkmaz. İşine yarıyorsa ve gelişmesine yardım etmek istersen tek seferlik bahşiş bırakabilirsin. Bahşişler hiçbir özelliğin kilidini açmaz.';
-
-  @override
   String get leaveATip => 'Bahşiş bırak';
 
   @override
@@ -1385,6 +1433,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get tipFailed => 'Bahşiş gerçekleşmedi. Senden ücret alınmadı.';
+
+  @override
+  String get supportIntro =>
+      'One Dialer ücretsizdir; reklam içermez ve böyle kalacak. Aramaların, kişilerin ve arama geçmişin telefonundan asla çıkmaz. İşine yarıyorsa ve gelişmesine yardım etmek istersen tek seferlik bahşiş bırakabilirsin. Bahşişler hiçbir özelliğin kilidini açmaz.';
+
+  @override
+  String get supportThanksTitle => 'Desteğin için teşekkürler';
+
+  @override
+  String get rateOnPlay => 'Google Play\'de puan ver';
+
+  @override
+  String get shareApp => 'One Dialer\'ı paylaş';
+
+  @override
+  String shareAppText(String url) {
+    return 'One Dialer\'ı dene, ücretsiz ve reklamsız bir telefon uygulaması: $url';
+  }
 
   @override
   String get helpFeedback => 'Yardım ve geri bildirim';
@@ -1417,6 +1483,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appearance => 'Görünüm';
 
   @override
+  String get lagSuggestMessage =>
+      'One Dialer bu telefonda takılıyor. Daha az efektle akıcı çalışır. Bunu Ayarlar › Ekran ve efektler bölümünden değiştirebilirsiniz.';
+
+  @override
+  String get reduce => 'Azalt';
+
+  @override
   String get reduceVisualEffects => 'Görsel efektleri azalt';
 
   @override
@@ -1435,10 +1508,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get displaySizeLarger => 'Daha büyük';
 
   @override
-  String get displaySizeApp => 'Uygulama';
+  String get displaySizeApp => 'Uygulama boyutu';
 
   @override
-  String get displaySizeNavBar => 'Gezinme çubuğu';
+  String get displaySizeNavBar => 'Gezinme çubuğu boyutu';
 
   @override
   String get reduceVisualEffectsSubtitle =>
@@ -1487,8 +1560,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get splashIcon => 'Açılış ekranında uygulama simgesi';
 
   @override
-  String get splashIconSubtitle =>
-      'Ana ekranınız farklı bir simge kullanıyorsa boş açılış ekranı için kapatın';
+  String get splashIconSubtitle => 'Kapalı: uygulama açılırken boş ekran';
 
   @override
   String get liquidGlassOn => 'Sıvı cam kullanan yerler';
@@ -1671,7 +1743,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get feedbackQuestion => 'Soru sor';
 
   @override
+  String get feedbackBugBody =>
+      'Ne oldu?\n\n\nNe olmasını bekliyordunuz?\n\n\nTekrar olması için adımlar:\n\n\nHer seferinde mi oluyor?\n\n\nEkran kaydı veya ekran görüntüsü çok yardımcı olur.';
+
+  @override
   String get developer => 'Geliştirici';
+
+  @override
+  String get joinDiscord => 'One Dialer Discord\'una katıl';
+
+  @override
+  String get joinDiscordSubtitle =>
+      'Yardım, hata bildirimleri, fikirler ve haberler';
 
   @override
   String get downloadStopped =>
@@ -1936,9 +2019,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Otomatik kaydın her zaman atladığı kişiler';
 
   @override
-  String get storage => 'Depolama';
-
-  @override
   String get storageUsed => 'Kullanılan alan';
 
   @override
@@ -1978,8 +2058,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Uygulamanın hangi bölümlerinin sıvı cam kullandığı';
 
   @override
-  String get navBarGlassSubtitle =>
-      'Tam kırılma en iyi görünür; Hafif, yavaş telefonlarda daha akıcıdır';
+  String get navBarGlassSubtitle => 'Tam kırılma daha güzel; Hafif daha akıcı';
 
   @override
   String get tapRecentCallSubtitle =>
@@ -1991,15 +2070,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get answerButtonsSubtitle =>
-      'Yanıtlama şekli, efektler, arayanın fotoğrafı ve arka plan';
+      'Yanıtlama stili, efektler, etiketler, fotoğraf, arka plan';
 
   @override
   String get incomingCallsSubtitle =>
-      'Çalma stili, arayanı bildir, flaş, Live Update';
+      'Afiş veya tam ekran, arayanı bildir, flaş';
 
   @override
   String get answerEndCallsSubtitle =>
-      'Otomatik yanıt, SMS ile yanıt, hoparlör';
+      'Titreşim, otomatik yanıt, SMS yanıtları, hoparlör';
 
   @override
   String get sectionCalls => 'Aramalar';
@@ -2008,13 +2087,32 @@ class AppLocalizationsTr extends AppLocalizations {
   String get sectionMakingCalls => 'Arama yapma';
 
   @override
-  String get sectionBlocking => 'Engelleme ve arayan kimliği';
+  String get sectionBlocking => 'Gizlilik ve engelleme';
 
   @override
   String get sectionDisplay => 'Görünüm';
 
   @override
   String get sectionSystem => 'Kişiler ve sistem';
+
+  @override
+  String get androidSettings => 'Android ayarları';
+
+  @override
+  String get callRecordingSubtitle =>
+      'Otomatik kayıt, kayıtlar, otomatik silme';
+
+  @override
+  String get blockAndFilterSubtitle =>
+      'Engellenenler listesi, bilinmeyen ve gizli numaralar';
+
+  @override
+  String get contactsSettingsSubtitle =>
+      'Hangi kişilerin görüneceği, Google senkronizasyonu';
+
+  @override
+  String get androidSettingsSubtitle =>
+      'Bildirimler, varsayılan uygulamalar, operatör';
 
   @override
   String get searchSettings => 'Ayarlarda ara';
@@ -2092,7 +2190,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get backUpRestoreSubtitle =>
-      'Ayarlar, arama notları ve arama arka planları, bu telefonda tek dosyada';
+      'Ayarlar, arama notları ve arka planlar tek dosyada';
 
   @override
   String get backUpNow => 'Şimdi yedekle';
@@ -2109,8 +2207,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get restoreBackup => 'Geri yükle';
 
   @override
-  String get restoreBackupSubtitle =>
-      'Bir yedek dosyası seçin; dosyalar uygulaması Belgeler\'de açılır';
+  String get restoreBackupSubtitle => 'Bir yedek dosyası seçin';
 
   @override
   String get autoBackup => 'Otomatik yedekleme';
@@ -2142,7 +2239,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get backupFootnote =>
-      'Bir yedek; ayarlarınızı, hızlı aramayı, arama notlarını ve fotoğraflarıyla arama arka planlarını içerir. Her yedeklemede değiştirilen tek bir dosyadır, bu yüzden depolama alanınızı asla doldurmaz. Otomatik yedekleme, One Dialer\'ı açtığınızda veya bir arama bittiğinde çalışır.';
+      'Ayarlarınız, hızlı arama, arama notları ve fotoğraflarıyla arama arka planları, her yedeklemede değiştirilen tek bir dosyada. Otomatik yedekleme, One Dialer\'ı açtığınızda veya bir arama bittiğinde çalışır.';
 
   @override
   String get backedUp => 'Yedeklendi';
@@ -2173,6 +2270,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Gelen aramalar yalnızca bildirim panelinde görünüyor. Sonraki sayfada One Dialer için tam ekran bildirimleri açın. Zaten açık görünüyorsa kapatıp yeniden açın.';
 
   @override
+  String get xiaomiPopupsAsk =>
+      'Gelen aramalar arama ekranını açamıyor. Sonraki sayfada, Diğer izinler altında Kilit ekranında göster ve Arka planda çalışırken açılır pencereleri göster seçeneklerine izin verin.';
+
+  @override
   String get notNow => 'Şimdi değil';
 
   @override
@@ -2186,7 +2287,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get vipRingSubtitle =>
-      'VIP\'lerinizden gelen aramalar telefon Sessiz veya Titreşim\'deyken bile çalar, ardından eski haline döner';
+      'Sessiz veya Titreşim\'de bile çalar, sonra eski haline döner';
 
   @override
   String get vipFavourites => 'Favorileri dahil et';
@@ -2206,7 +2307,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get vipDndHint =>
-      'Rahatsız Etmeyin açıkken kimin çalacağına Android karar verir: Rahatsız Etmeyin ayarlarında yıldızlı kişilere izin verin.';
+      'Rahatsız Etmeyin açıkken, ayarlarında yıldızlı kişilere izin verin.';
 
   @override
   String get rowCallButton => 'Satırlarda arama düğmesi';
@@ -2239,7 +2340,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get quickCallingSubtitle =>
-      'Satırlarda dokunma, arama düğmesi ve kaydırma';
+      'Bir aramaya dokunma veya kaydırmanın işlevi';
 
   @override
   String get useRecentSim => 'Son kullanılan SIM';
@@ -2263,10 +2364,20 @@ class AppLocalizationsTr extends AppLocalizations {
   String get keypadSimButtonsOneSim => 'Yalnızca iki SIM\'li telefonlarda';
 
   @override
+  String get simpleKeypad => 'Sade tuş takımı';
+
+  @override
+  String get keypadStyleButtons => 'Düğmeler';
+
+  @override
+  String get keypadStyleSimple => 'Sade';
+
+  @override
   String get keypadSettings => 'Tuş takımı';
 
   @override
-  String get keypadSettingsSubtitle => 'İki Ara düğmesi, hızlı arama';
+  String get keypadSettingsSubtitle =>
+      'İki Ara düğmesi, sade tuş takımı, hızlı arama';
 
   @override
   String get phoneDefaultSim => 'Telefonun varsayılan SIM\'i';
@@ -2286,12 +2397,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get callButtonLit => 'Yeşil daire';
-
-  @override
-  String get callsAndContactsRows => 'Aramalar ve Kişiler\'deki satırlar';
-
-  @override
-  String get callsRows => 'Aramalar\'daki satırlar';
 
   @override
   String get tapAlreadyCalls => 'Aramaya dokunmak zaten arar';
@@ -2418,15 +2523,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get blocklist => 'Engellenenler listesi';
 
   @override
-  String get blocklistSubtitle =>
-      'Engellenenler listesindeki numaralardan gelen aramalar engellenir.';
+  String get blocklistSubtitle => 'Her zaman engellenen numaralar';
 
   @override
   String get allowlist => 'İzin verilenler listesi';
 
   @override
-  String get allowlistSubtitle =>
-      'İzin verilenler listesindeki numaralardan gelen aramalar engellenmez.';
+  String get allowlistSubtitle => 'Asla engellenmeyen numaralar';
 
   @override
   String get none => 'Yok';
@@ -2522,7 +2625,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get appLockCalls =>
-      'Gelen aramalar uygulama kilitliyken de çalar ve yanıtlanabilir.';
+      'Aramalar uygulama kilitliyken de çalar ve yanıtlanabilir.';
 
   @override
   String get lockAfter => 'Kilitle';

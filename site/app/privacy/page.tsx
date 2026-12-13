@@ -25,7 +25,10 @@ async function policy() {
   const updated = /^_Last updated: (.+)_\s*$/m.exec(md)?.[1];
   const sections: { id: string; title: string }[] = [];
   const body = md.replace(/^# .*\r?\n/, "").replace(/^_Last updated: .+_\s*$/m, "");
-  const html = (await marked.parse(body)).replace(/<h2>(.*?)<\/h2>/g, (_, title: string) => {
+  const html = (await marked.parse(body))
+    // The policy links this site by its full URL (it's also read on GitHub); here those links stay on the server showing it.
+    .replaceAll('href="https://syedarhamraza.github.io/one-dialer/', 'href="/one-dialer/')
+    .replace(/<h2>(.*?)<\/h2>/g, (_, title: string) => {
     const id = slug(title);
     sections.push({ id, title });
     return `<h2 id="${id}">${title}</h2>`;
@@ -41,7 +44,7 @@ export default async function OneDialerPrivacy() {
       {/* The app's pushed-page header: a round glass Back button, and the title once the big one has scrolled under it. */}
       <header className="subpage-bar sticky top-0 z-50 flex h-[72px] items-center gap-4 px-[clamp(16px,4.4vw,64px)]">
         <Link href="/" aria-label="Back to One Dialer" className="glass press grid h-11 w-11 place-items-center rounded-full">
-          <CaretLeftIcon size={20} weight="bold" />
+          <CaretLeftIcon size={20} weight="bold" className="rtl:-scale-x-100" />
         </Link>
         <span aria-hidden className="subpage-title text-[18px] font-semibold tracking-[-0.02em]">
           Privacy policy

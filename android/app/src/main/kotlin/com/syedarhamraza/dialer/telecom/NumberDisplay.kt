@@ -62,7 +62,7 @@ data class NumberDisplay(val formatted: String?, val location: String?) {
         // swapped in while the app runs keeps the old grouping until restart.
         @Volatile private var home: String? = null
 
-        private fun homeRegion(context: Context): String {
+        internal fun homeRegion(context: Context): String {
             home?.let { return it }
             val telephony = context.getSystemService(TelephonyManager::class.java)
             val sim = telephony?.simCountryIso?.takeIf { it.isNotBlank() }?.uppercase(Locale.ROOT)

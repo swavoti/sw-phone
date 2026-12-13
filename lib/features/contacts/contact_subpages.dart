@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/contacts/contacts_repository.dart';
@@ -142,9 +143,8 @@ class _ContactHistoryScreenState extends State<ContactHistoryScreen> {
                       final selected = _live(calls);
                       return OneUISubpage.actionBar([
                         OneUIFloatingActionBarItem(
-                          icon: Icons.delete_outline_rounded,
+                          icon: CupertinoIcons.trash,
                           label: context.l10n.delete,
-                          color: OneUITheme.accentRed,
                           isEnabled: selected.isNotEmpty,
                           onTap: () => confirmDeleteCalls(context, selected, onConfirmed: () => _selected.value = null),
                         ),
@@ -297,7 +297,7 @@ class _StorageLocationsScreenState extends State<StorageLocationsScreen> {
                         TextButton(
                           onPressed: () => _unlink([r['id']! as int]),
                           style: TextButton.styleFrom(
-                            foregroundColor: OneUITheme.accentGreen,
+                            foregroundColor: context.palette.accentText,
                             textStyle: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
                           ),
                           child: Text(context.l10n.unlink),

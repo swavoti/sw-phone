@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../core/prefs/dialer_prefs.dart';
 import '../../core/telecom/call_info.dart';
 import '../../core/telecom/telecom_bridge.dart';
 import '../../widgets/one_ui_floating_menu.dart';
@@ -137,6 +138,8 @@ class _CallControlPanelState extends State<CallControlPanel> with TickerProvider
             icon: call.cameraOn ? Icons.videocam_off_rounded : Icons.videocam_rounded,
             onTap: () async {
               if (call.cameraOn) return telecom.videoRequest(call.id, 'rx');
+              // The menu closes before this runs; by then the call may have changed and taken this panel with it.
+              if (!mounted) return;
               if (await cameraAllowed(context)) await telecom.videoRequest(call.id, 'bidirectional');
             },
           ),
@@ -156,19 +159,22 @@ class _CallControlPanelState extends State<CallControlPanel> with TickerProvider
             label: context.l10n.switchToVideoCall,
             glyph: CallIconShape.video,
             enabled: canVideo,
-            onTap: () => placeVideoCall(
-              context,
-              number,
-              video,
-              anchorKey: _moreKey,
-              scale: 1.15,
-              // Carrier video switches this call itself, with our camera on when it's allowed.
-              onCarrier: () async {
-                if (!await cameraAllowed(context)) return false;
-                await telecom.videoRequest(call.id, 'bidirectional');
-                return true;
-              },
-            ),
+            onTap: () {
+              if (!mounted) return;
+              placeVideoCall(
+                context,
+                number,
+                video,
+                anchorKey: _moreKey,
+                scale: 1.15,
+                // Carrier video switches this call itself, with our camera on when it's allowed.
+                onCarrier: () async {
+                  if (!mounted || !await cameraAllowed(context)) return false;
+                  await telecom.videoRequest(call.id, 'bidirectional');
+                  return true;
+                },
+              );
+            },
           ),
       ],
     );
@@ -559,10 +565,17 @@ class _CallControlPanelState extends State<CallControlPanel> with TickerProvider
                           ),
                         ),
                         const SizedBox(height: 6),
-                        ExcludeSemantics(
-                          child: Text(
-                            context.l10n.end,
-                            style: const TextStyle(fontSize: 12, height: 1.1, color: Color(0xC7FFFFFF)),
+                        // Settings › Show button labels off: the word goes, its line stays, level with the others.
+                        Visibility(
+                          visible: DialerPrefs.instance.callButtonLabels.value,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: ExcludeSemantics(
+                            child: Text(
+                              context.l10n.end,
+                              style: const TextStyle(fontSize: 12, height: 1.1, color: Color(0x8AFFFFFF)),
+                            ),
                           ),
                         ),
                       ],
@@ -721,16 +734,19 @@ class _CallControlPanelState extends State<CallControlPanel> with TickerProvider
                           // Keys without letters (1, *, #) centre their digit rather than leaving
                           // room for an empty line.
                           if (letters.isNotEmpty)
-                            Text(
-                              keyLetters(digit, letters, context.l10n.localeName),
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 10,
-                                // Two alphabets need the room the spacing takes.
-                                letterSpacing: context.l10n.localeName == 'ru' ? 0.5 : 1.5,
-                                height: 1.2,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white60,
+                            ValueListenableBuilder(
+                              valueListenable: DialerPrefs.instance.keypadLatin,
+                              builder: (context, showLatin, _) => Text(
+                                keyLetters(digit, letters, context.l10n.localeName, showLatin: showLatin),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  // Two alphabets need the room the spacing takes.
+                                  letterSpacing: context.l10n.localeName == 'ru' && showLatin ? 0.5 : 1.5,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white60,
+                                ),
                               ),
                             ),
                         ],

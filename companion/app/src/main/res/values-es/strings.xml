@@ -68,6 +68,7 @@
     <string name="hide_dev">Desactivar Opciones para desarrolladores</string>
     <string name="hide_dev_detail">Cuando se inicia el servicio de grabación, se desactivan las Opciones para desarrolladores y la depuración USB e inalámbrica, para que se abran las apps de bancos. La grabación sigue funcionando</string>
     <string name="setup_restart_blocked">Este teléfono lo rechazó. En ColorOS, activa Opciones para desarrolladores › Desactivar optimización del sistema y luego toca aquí</string>
+    <string name="setup_restart_blocked_monitoring">Este teléfono lo rechazó. En ColorOS, activa Opciones para desarrolladores › Desactivar supervisión de permisos y luego toca aquí</string>
     <string name="hide_dev_keep_wireless">Las Opciones para desarrolladores y la depuración USB se desactivan cuando se inicia el servicio de grabación, para que se abran la mayoría de apps de bancos. Este teléfono necesita mantener la Depuración inalámbrica</string>
     <string name="hide_dev_keep_usb">Las Opciones para desarrolladores se desactivan cuando se inicia el servicio de grabación, para que se abran muchas apps de bancos. Este teléfono necesita mantener la depuración USB</string>
     <string name="hide_dev_keep_both">Las Opciones para desarrolladores se desactivan cuando se inicia el servicio de grabación, para que se abran algunas apps de bancos. Este teléfono necesita mantener la depuración USB e inalámbrica</string>
@@ -92,9 +93,9 @@
     <string name="pair_again_detail">Si el servicio de grabación ya no se inicia. Tus grabaciones y ajustes se mantienen</string>
     <string name="off_wifi">Seguir grabando sin Wi-Fi</string>
     <string name="off_wifi_detail">Mantiene activada la depuración USB para que el servicio de grabación siga funcionando cuando se va el Wi-Fi. Algunas apps de bancos no se abren mientras está activada</string>
-    <string name="off_wifi_needs_restart">Necesita Iniciar tras reiniciar, para que One Recorder pueda mantener activada la depuración USB</string>
     <string name="stopped_title">Se detuvo la grabación de las dos partes</string>
     <string name="stopped_detail">El Wi-Fi ha vuelto, pero el servicio de grabación no pudo iniciarse solo. Toca para iniciarlo otra vez. Depuración inalámbrica necesita esta red permitida: Permitir siempre en esta red</string>
+    <string name="stopped_wireless_off">Este teléfono no deja que One Recorder vuelva a activar la Depuración inalámbrica por sí solo. Toca, actívala en Opciones para desarrolladores (toca 7 veces Número de compilación si están ocultas) y vuelve atrás: el servicio de grabación se inicia otra vez</string>
     <string name="version">One Recorder %1$s</string>
     <string name="section_about">Información</string>
     <string name="update_title">Actualización de software</string>

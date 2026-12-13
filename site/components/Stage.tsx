@@ -54,7 +54,7 @@ export function Stage({ screens, t }: { screens: Screen[]; t: StageText }) {
     const fit = () =>
       wrap.current!.querySelectorAll<HTMLElement>(".stage-word").forEach((w) => {
         w.style.fontSize = "";
-        const room = wrap.current!.clientWidth - 2 * w.offsetLeft;
+        const room = wrap.current!.clientWidth - 2 * parseFloat(getComputedStyle(w).insetInlineStart);
         if (w.offsetWidth > room) w.style.fontSize = `${(parseFloat(getComputedStyle(w).fontSize) * room) / w.offsetWidth}px`;
       });
     fit();
@@ -226,7 +226,7 @@ export function Stage({ screens, t }: { screens: Screen[]; t: StageText }) {
       <div data-slab className="slab">
         <div className="absolute inset-0">
           <div data-face aria-hidden className="slab-face flex flex-col justify-end px-[9%] pb-[14%]">
-            <div className="grid grid-cols-3 gap-[5%]">
+            <div dir="ltr" className="grid grid-cols-3 gap-[5%]">
               {[..."123456789*0#"].map((d) => (
                 <span key={d} className="grid aspect-[3/2] place-items-center rounded-full bg-white/10 text-[2.4svh] font-semibold max-md:text-[1.5svh]">
                   {d}
@@ -260,7 +260,7 @@ export function Stage({ screens, t }: { screens: Screen[]; t: StageText }) {
               <PlayButton label={t.play} />
             ) : (
               <a href="#join" className="lit press group inline-flex h-14 items-center gap-2.5 rounded-full px-7 text-[16px] font-semibold">
-                {t.joinBeta} <ArrowRightIcon size={18} weight="bold" className="transition-transform duration-500 ease-settle group-hover:translate-x-1" />
+                {t.joinBeta} <ArrowRightIcon size={18} weight="bold" className="transition-transform duration-500 ease-settle group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" />
               </a>
             )}
           </span>

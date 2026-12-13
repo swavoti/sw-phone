@@ -4,7 +4,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../features/recents/call_log.dart' show numberKey;
+import '../../features/recents/call_log.dart' show legacyNumberKey, numberKey;
 import '../crash_reporting.dart' show crashReportingStarted;
 import '../telecom/telecom_bridge.dart';
 
@@ -56,6 +56,11 @@ class DialerPrefs {
 
   Future<void> setSideloadWarned() => _prefs.setBool('sideload_warned', true);
 
+  /// Whether the one-time "Reduce visual effects?" for a lagging phone was asked.
+  Future<bool> effectsSuggested() async => await _prefs.getBool('effects_suggested') ?? false;
+
+  Future<void> setEffectsSuggested() => _prefs.setBool('effects_suggested', true);
+
   /// Whether the one-time "Unofficial build" notice was shown.
   Future<bool> unofficialNoted() async => await _prefs.getBool('unofficial_noted') ?? false;
 
@@ -81,6 +86,11 @@ class DialerPrefs {
 
   Future<void> setTipPending(bool value) => _prefs.setBool('tip_pending', value);
 
+  /// A tip has gone through once: Support One Dialer thanks them from then on.
+  Future<bool> tipped() async => await _prefs.getBool('tipped') ?? false;
+
+  Future<void> setTipped() => _prefs.setBool('tipped', true);
+
   /// Nothing saved yet: a fresh install, or the app's data was cleared.
   Future<bool> isFresh() async => (await _prefs.getKeys()).isEmpty;
 
@@ -100,17 +110,28 @@ class DialerPrefs {
 
   /// Notes taken during calls live under `call_note_<number>_<millis>`, where millis is when the
   /// call's first note was saved; Recents matches them to the logged call by time.
-  static String _notePrefix(String number) {
-    final key = numberKey(number);
+  static String _notePrefix(String number, [String Function(String) keyOf = numberKey]) {
+    final key = keyOf(number);
     return 'call_note_${key.isEmpty ? 'private' : key}_';
   }
 
-  Future<String?> callNote(String number, DateTime at) =>
-      _prefs.getString('${_notePrefix(number)}${at.millisecondsSinceEpoch}');
+  /// [_notePrefix], then the one notes were saved under before [numberKey] knew the country.
+  static Set<String> _notePrefixes(String number) => {_notePrefix(number), _notePrefix(number, legacyNumberKey)};
+
+  Future<String?> callNote(String number, DateTime at) async {
+    for (final prefix in _notePrefixes(number)) {
+      if (await _prefs.getString('$prefix${at.millisecondsSinceEpoch}') case final note?) return note;
+    }
+    return null;
+  }
 
   /// Saves (or, when blank, removes) the note for the call with [number] begun at [at].
   Future<void> setCallNote(String number, DateTime at, String text) async {
     final key = '${_notePrefix(number)}${at.millisecondsSinceEpoch}';
+    // An older note for this call moves to the new key (or goes, when cleared).
+    for (final old in _notePrefixes(number).skip(1)) {
+      await _prefs.remove('$old${at.millisecondsSinceEpoch}');
+    }
     if (text.trim().isEmpty) {
       await _prefs.remove(key);
     } else {
@@ -121,12 +142,12 @@ class DialerPrefs {
 
   /// Every note for [number] with when it was taken, oldest first.
   Future<List<(DateTime, String)>> callNotes(String number) async {
-    final prefix = _notePrefix(number);
-    final keys = (await _prefs.getKeys()).where((k) => k.startsWith(prefix)).toSet();
+    final prefixes = _notePrefixes(number);
+    final keys = (await _prefs.getKeys()).where((k) => prefixes.any(k.startsWith)).toSet();
     if (keys.isEmpty) return const [];
     final notes = [
       for (final MapEntry(:key, :value) in (await _prefs.getAll(allowList: keys)).entries)
-        if ((value, int.tryParse(key.substring(prefix.length))) case (final String text, final int millis?))
+        if ((value, int.tryParse(key.substring(key.lastIndexOf('_') + 1))) case (final String text, final int millis?))
           (DateTime.fromMillisecondsSinceEpoch(millis), text),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
     return notes;
@@ -214,6 +235,10 @@ class DialerPrefs {
   /// as before this was its own setting.
   final keypadSimButtons = ValueNotifier<bool?>(null);
 
+  /// Settings › Keypad › Simple keypad: the keypad's keys without their bodies (ColorOS 17's
+  /// Simple dial pad); the Call button keeps its own.
+  final simpleKeypad = ValueNotifier(false);
+
   // Settings › Keypad & recents, quick calling (all off by default): a call button on Calls and
   // Contacts rows, swipe right to call / left to message.
   final rowCallButton = ValueNotifier(false);
@@ -246,6 +271,9 @@ class DialerPrefs {
   /// Where new contacts are saved; null leaves it to the editor's default.
   final saveAccount = ValueNotifier<String?>(null);
 
+  /// Contact ids in the order the favourites are shown; favourites not in it follow by name.
+  final favouriteOrder = ValueNotifier<List<String>>(const []);
+
   Future<void> loadChoices() async {
     await loadCallEffects();
     showPhotos.value = await _prefs.getBool('contacts_show_photos') ?? true;
@@ -256,6 +284,7 @@ class DialerPrefs {
     }
     hiddenAccounts.value = {...?await _prefs.getStringList('contacts_hidden_accounts')};
     saveAccount.value = await _prefs.getString('contacts_save_account');
+    favouriteOrder.value = await _prefs.getStringList('contacts_favourite_order') ?? const [];
     // Ignores values from earlier test builds that no longer exist.
     final tap = await _prefs.getString('recent_tap');
     if (tap == 'details' || tap == 'dial' || tap == 'call') recentTap.value = tap!;
@@ -283,6 +312,7 @@ class DialerPrefs {
       if (old == 'menu') keypadSimButtons.value = false;
     }
     keypadSimButtons.value = await _prefs.getBool('keypad_sim_buttons') ?? keypadSimButtons.value;
+    simpleKeypad.value = await _prefs.getBool('simple_keypad') ?? false;
   }
 
   /// Settings › "Appearance": `system`, `light` or `dark`.
@@ -378,11 +408,21 @@ class DialerPrefs {
   /// Android 13+ keeps its own per-app language, so it's read again on every resume.
   final language = ValueNotifier('system');
 
+  /// Russian only: Latin letters beside the Cyrillic ones on the dialpad keys. Loaded with the
+  /// language, which both engines read at start and on resume.
+  final keypadLatin = ValueNotifier(false);
+
   Future<void> loadLanguage() async {
     try {
       final tag = await TelecomBridge.instance.getAppLanguage();
       language.value = tag == 'system' ? tag : tag.split(RegExp('[-_]')).first; // Android's page may add a region
+      keypadLatin.value = await _prefs.getBool('keypad_latin_letters') ?? false;
     } catch (_) {} // no bridge (tests): keep the system language
+  }
+
+  Future<void> setKeypadLatin(bool value) async {
+    keypadLatin.value = value;
+    await _prefs.setBool('keypad_latin_letters', value);
   }
 
   Future<void> setLanguage(String tag) async {
@@ -445,6 +485,25 @@ class DialerPrefs {
   /// call screen and in Calls. Loaded with [callEffects].
   final hideContactNumbers = ValueNotifier(false);
 
+  /// Settings › "Button labels" (on by default): the words under the call screen's buttons; off
+  /// leaves the icons (screen readers still say them). Loaded with [callEffects].
+  final callButtonLabels = ValueNotifier(true);
+
+  /// Settings › "Call details" (on by default): off hides the call screen's status words, the
+  /// caller's country and the HD, VoLTE, Wi-Fi, video and SIM marks; the timer and why a call
+  /// ended still show. Loaded with [callEffects].
+  final callDetails = ValueNotifier(true);
+
+  Future<void> setCallButtonLabels(bool value) async {
+    callButtonLabels.value = value;
+    await _prefs.setBool('call_button_labels', value);
+  }
+
+  Future<void> setCallDetails(bool value) async {
+    callDetails.value = value;
+    await _prefs.setBool('call_details', value);
+  }
+
   /// Settings › "Caller photo": `side` (beside the name, ColorOS 17) or `stacked` (above it,
   /// centred). Loaded with [callEffects].
   final callerLayout = ValueNotifier('side');
@@ -467,6 +526,8 @@ class DialerPrefs {
   Future<void> loadCallEffects() async {
     callAnimations.value = await _prefs.getBool('call_animations') ?? true;
     hideContactNumbers.value = await _prefs.getBool('hide_contact_numbers') ?? false;
+    callButtonLabels.value = await _prefs.getBool('call_button_labels') ?? true;
+    callDetails.value = await _prefs.getBool('call_details') ?? true;
     final effects = await _prefs.getString('call_effects');
     if (effects == null) callEffects.value = await _effectsDefault();
     if (effects == 'full' || effects == 'reduced' || effects == 'off') callEffects.value = effects!;
@@ -586,6 +647,11 @@ class DialerPrefs {
     await _prefs.setStringList('contacts_hidden_accounts', value.toList());
   }
 
+  Future<void> setFavouriteOrder(List<String> ids) async {
+    favouriteOrder.value = ids;
+    await _prefs.setStringList('contacts_favourite_order', ids);
+  }
+
   Future<void> setSaveAccount(String value) async {
     saveAccount.value = value;
     await _prefs.setString('contacts_save_account', value);
@@ -609,6 +675,11 @@ class DialerPrefs {
   Future<void> setKeypadSimButtons(bool value) async {
     keypadSimButtons.value = value;
     await _prefs.setBool('keypad_sim_buttons', value);
+  }
+
+  Future<void> setSimpleKeypad(bool value) async {
+    simpleKeypad.value = value;
+    await _prefs.setBool('simple_keypad', value);
   }
 
   /// Settings › Software update › Auto download (an `AutoUpdateCheck` name); null = never.

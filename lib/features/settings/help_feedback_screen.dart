@@ -73,7 +73,9 @@ class HelpFeedbackScreen extends StatelessWidget {
         (label: context.l10n.feedbackQuestion, value: 'Question', destructive: false),
       ],
     );
-    if (tag == null) return;
+    if (tag == null || !context.mounted) return;
+    // Questions above the details, so a problem report says what went wrong.
+    final questions = tag == 'Bug' ? context.l10n.feedbackBugBody : '';
     final version = await AppVersion.current();
     String? device, android;
     try {
@@ -93,7 +95,7 @@ class HelpFeedbackScreen extends StatelessWidget {
       // Uri's queryParameters encodes spaces as '+', which mail apps show literally.
       query:
           'subject=${Uri.encodeComponent(subject)}'
-          '&body=${Uri.encodeComponent('\n\n\n---\n$details')}',
+          '&body=${Uri.encodeComponent('$questions\n\n\n---\n$details')}',
     );
     if (context.mounted) await _open(context, '$mail', context.l10n.noEmailApp);
   }
@@ -110,9 +112,21 @@ class HelpFeedbackScreen extends StatelessWidget {
           ],
         ),
         OneUIGroupCard(
-          headerTitle: context.l10n.developer,
           items: [
-            OneUIGroupItem(title: context.l10n.name, value: AppInfo.developerName, trailing: const SizedBox.shrink()),
+            OneUIGroupItem(
+              title: context.l10n.joinDiscord,
+              subtitle: context.l10n.joinDiscordSubtitle,
+              onTap: () => _open(context, AppInfo.discordUrl, context.l10n.noBrowser),
+            ),
+          ],
+        ),
+        OneUIGroupCard(
+          items: [
+            OneUIGroupItem(
+              title: context.l10n.developer,
+              value: AppInfo.developerName,
+              trailing: const SizedBox.shrink(),
+            ),
             OneUIGroupItem(
               title: 'GitHub',
               value: AppInfo.developerGithub,

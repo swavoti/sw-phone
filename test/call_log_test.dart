@@ -146,6 +146,46 @@ void main() {
     expect(numberKey('+92 300 1234567'), numberKey('0300-1234567'));
   });
 
+  group('numberKey with the SIM country', () {
+    tearDown(() => numberHome = null);
+
+    test('Spain: 9-digit numbers match with and without +34', () {
+      numberHome = (code: '34', trunk: '');
+      expect(numberKey('612 345 678'), '612345678');
+      expect(numberKey('+34 612 345 678'), '612345678');
+      expect(numberKey('0034 612345678'), '612345678');
+      expect(numberKey('+34 612 345 678'), isNot(numberKey('+33 612 345 678')));
+    });
+
+    test('Pakistan: trunk 0 and +92 match, as before', () {
+      numberHome = (code: '92', trunk: '0');
+      expect(numberKey('0300 1234567'), '3001234567');
+      expect(numberKey('+92 300 1234567'), '3001234567');
+      expect(numberKey('+92 0300 1234567'), '3001234567');
+      expect(numberKey('+92 300 1234567'), legacyNumberKey('+92 300 1234567'));
+    });
+
+    test('Russia: trunk 8 and +7 match, toll-free keeps its 8', () {
+      numberHome = (code: '7', trunk: '8');
+      expect(numberKey('8 912 345 67 89'), numberKey('+7 912 345 67 89'));
+      expect(numberKey('+7 800 123 45 67'), '8001234567');
+    });
+
+    test('foreign numbers keep their country code', () {
+      numberHome = (code: '34', trunk: '');
+      expect(numberKey('+44 20 7946 0000'), '+442079460000');
+      expect(numberKey('0044 20 7946 0000'), '+442079460000');
+    });
+
+    test('short codes stay as dialled, hidden numbers have no key', () {
+      numberHome = (code: '92', trunk: '0');
+      expect(numberKey('112'), '112');
+      expect(numberKey('*123#'), '123');
+      expect(numberKey(''), '');
+      expect(numberKey('Private'), '');
+    });
+  });
+
   test('call filters', () {
     final now = DateTime(2026, 10, 17, 12);
     final calls = {

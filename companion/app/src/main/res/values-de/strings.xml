@@ -68,6 +68,7 @@
     <string name="hide_dev">Entwickleroptionen ausschalten</string>
     <string name="hide_dev_detail">Nach dem Start des Aufnahmedienstes werden Entwickleroptionen, USB- und Drahtloses Debugging ausgeschaltet, damit Banking-Apps öffnen. Die Aufnahme läuft weiter</string>
     <string name="setup_restart_blocked">Dieses Telefon hat es abgelehnt. Schalte unter ColorOS Entwickleroptionen › Systemoptimierung deaktivieren ein und tippe dann hier</string>
+    <string name="setup_restart_blocked_monitoring">Dieses Telefon hat es abgelehnt. Schalte unter ColorOS Entwickleroptionen › Berechtigungsüberwachung deaktivieren ein und tippe dann hier</string>
     <string name="hide_dev_keep_wireless">Entwickleroptionen und USB-Debugging werden nach dem Start des Aufnahmedienstes ausgeschaltet, damit die meisten Banking-Apps öffnen. Dieses Telefon braucht weiterhin Drahtloses Debugging</string>
     <string name="hide_dev_keep_usb">Entwickleroptionen werden nach dem Start des Aufnahmedienstes ausgeschaltet, damit viele Banking-Apps öffnen. Dieses Telefon braucht weiterhin USB-Debugging</string>
     <string name="hide_dev_keep_both">Entwickleroptionen werden nach dem Start des Aufnahmedienstes ausgeschaltet, damit einige Banking-Apps öffnen. Dieses Telefon braucht weiterhin USB- und Drahtloses Debugging</string>
@@ -92,9 +93,9 @@
     <string name="pair_again_detail">Falls der Aufnahmedienst nicht mehr startet. Deine Aufnahmen und Einstellungen bleiben</string>
     <string name="off_wifi">Ohne WLAN weiter aufnehmen</string>
     <string name="off_wifi_detail">Lässt USB-Debugging an, damit der Aufnahmedienst weiterläuft, wenn das WLAN weg ist. Manche Banking-Apps öffnen sich nicht, solange es an ist</string>
-    <string name="off_wifi_needs_restart">Braucht Nach Neustart starten, damit One Recorder USB-Debugging anlassen kann</string>
     <string name="stopped_title">Aufnahme beider Seiten gestoppt</string>
     <string name="stopped_detail">Das WLAN ist zurück, aber der Aufnahmedienst konnte nicht von selbst starten. Tippe, um ihn neu zu starten. Drahtloses Debugging braucht dieses Netzwerk erlaubt: In diesem Netzwerk immer zulassen</string>
+    <string name="stopped_wireless_off">Dieses Telefon lässt One Recorder Drahtloses Debugging nicht selbst wieder einschalten. Tippe, schalte es in den Entwickleroptionen ein (tippe 7-mal auf Build-Nummer, falls sie ausgeblendet sind) und geh dann zurück: Der Aufnahmedienst startet wieder</string>
     <string name="version">One Recorder %1$s</string>
     <string name="section_about">Über</string>
     <string name="update_title">Softwareupdate</string>

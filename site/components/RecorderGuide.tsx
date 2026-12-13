@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CaretLeftIcon, CheckIcon, DownloadSimpleIcon, MinusIcon } from "@phosphor-icons/react/dist/ssr";
+import { CopyPrompt } from "@/components/CopyPrompt";
 import { Footer } from "@/components/Footer";
 import { Rich } from "@/components/Rich";
 import { SmoothScroll } from "@/components/SmoothScroll";
@@ -14,7 +15,7 @@ export function recorderMetadata(lang: Lang): Metadata {
   return { title: t.recorderTitle, description: t.recorderDescription, alternates: alternates(lang, "/recorder/"), openGraph: { locale: lang } };
 }
 
-function Card({ title, items, good }: { title: string; items: string[]; good: boolean }) {
+export function Card({ title, items, good }: { title: string; items: string[]; good: boolean }) {
   return (
     <div className="glass rounded-[var(--radius-card)] p-7 sm:p-10">
       <h2 className="text-[clamp(1.6rem,2.4vw,2rem)] leading-tight font-bold tracking-[-0.035em]">{title}</h2>
@@ -32,8 +33,10 @@ function Card({ title, items, good }: { title: string; items: string[]; good: bo
   );
 }
 
-function Blocks({ blocks }: { blocks: Block[] }) {
+/** A page's text blocks. `copy` labels the button of a prompt block. */
+export function Blocks({ blocks, copy }: { blocks: Block[]; copy?: { copy: string; copied: string } }) {
   return blocks.map((b, i) => {
+    if ("prompt" in b) return <CopyPrompt key={i} text={b.prompt} copy={copy?.copy ?? ""} copied={copy?.copied ?? ""} />;
     if ("p" in b)
       return (
         <p key={i}>
@@ -62,7 +65,7 @@ export function RecorderGuide({ lang }: { lang: Lang }) {
       {/* The app's pushed-page header, as on the privacy policy. */}
       <header className="subpage-bar sticky top-0 z-50 flex h-[72px] items-center gap-4 px-[clamp(16px,4.4vw,64px)]">
         <Link href={href(lang)} aria-label={t.back} className="glass press grid h-11 w-11 place-items-center rounded-full">
-          <CaretLeftIcon size={20} weight="bold" />
+          <CaretLeftIcon size={20} weight="bold" className="rtl:-scale-x-100" />
         </Link>
         <span aria-hidden className="subpage-title text-[18px] font-semibold tracking-[-0.02em]">
           {t.title}

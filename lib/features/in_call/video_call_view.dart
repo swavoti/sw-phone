@@ -18,8 +18,22 @@ bool showsVideo(CallInfo call) =>
       _ => false,
     };
 
-/// A carrier video call's picture: the other side, filling the screen under the header and
-/// controls. Android's IMS stack draws it into a texture of this engine (`VideoCalls.kt`).
+/// Whether [call] sends a picture of theirs: not when only we send (`tx`) or it's paused.
+bool _theirs(CallInfo call) => !call.peerSize.isEmpty && (call.video == 'bidirectional' || call.video == 'rx');
+
+/// Whether a tap on the tile put our camera big and theirs in the tile (only while our camera is on).
+bool _swapped(CallInfo call) => VideoPreview.swapped.value == call.id && call.cameraOn;
+
+/// [texture] filling its box, cropped to cover it at its frames' [size].
+Widget _fill(int texture, Size size) => FittedBox(
+  fit: BoxFit.cover,
+  clipBehavior: Clip.hardEdge,
+  child: SizedBox(width: size.width, height: size.height, child: Texture(textureId: texture)),
+);
+
+/// A carrier video call's picture: the other side (or our camera, swapped), filling the screen
+/// under the header and controls. Android's IMS stack draws it into a texture of this engine
+/// (`VideoCalls.kt`).
 class VideoCallView extends StatefulWidget {
   const VideoCallView({super.key, required this.call});
 
@@ -44,22 +58,18 @@ class _VideoCallViewState extends State<VideoCallView> {
   Widget build(BuildContext context) {
     final call = widget.call;
     final t = _textures;
-    final peer = call.peerSize;
-    // Only we send (`tx`) or it's paused: there's no picture of theirs to show.
-    final theirs = t != null && !peer.isEmpty && (call.video == 'bidirectional' || call.video == 'rx');
     return Stack(
       fit: StackFit.expand,
       children: [
         const ColoredBox(color: Colors.black),
-        if (theirs)
-          FittedBox(
-            fit: BoxFit.cover,
-            clipBehavior: Clip.hardEdge,
-            child: SizedBox(
-              width: peer.width,
-              height: peer.height,
-              child: Texture(textureId: t.$1),
-            ),
+        if (t != null)
+          ValueListenableBuilder(
+            valueListenable: VideoPreview.swapped,
+            builder: (context, _, _) => _swapped(call)
+                ? _Camera(call: call, texture: t.$2)
+                : _theirs(call)
+                ? _fill(t.$1, call.peerSize)
+                : const SizedBox.shrink(),
           ),
         // Shade at the top and bottom, so the caller's name and the controls stay readable.
         const IgnorePointer(
@@ -79,12 +89,57 @@ class _VideoCallViewState extends State<VideoCallView> {
   }
 }
 
-/// Our camera's preview, a rounded tile above the controls. It asks for the same textures as
-/// [VideoCallView] (made once per call) and shows the second.
+/// Our camera's picture. Flipping: the old camera's last frames would show turned for the new
+/// one, so it fades out until the new camera's frames have arrived.
+class _Camera extends StatefulWidget {
+  const _Camera({required this.call, required this.texture});
+
+  final CallInfo call;
+  final int texture;
+
+  @override
+  State<_Camera> createState() => _CameraState();
+}
+
+class _CameraState extends State<_Camera> {
+  bool _flipping = false;
+  Timer? _flip;
+
+  @override
+  void didUpdateWidget(_Camera oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.call.frontCamera == widget.call.frontCamera) return;
+    _flipping = true;
+    _flip?.cancel();
+    _flip = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _flipping = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _flip?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: _flipping ? 0 : 1,
+    // Out at once (the stale frames mustn't show), back in gently.
+    duration: _flipping || MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+    child: _fill(widget.texture, VideoPreview.upright(widget.call)),
+  );
+}
+
+/// Our camera's preview, a rounded tile above the controls; a tap swaps it with the other side's
+/// picture. It asks for the same textures as [VideoCallView] (made once per call).
 class VideoPreview extends StatefulWidget {
   const VideoPreview({super.key, required this.call});
 
   final CallInfo call;
+
+  /// The call whose pictures are swapped: ours full screen, theirs in the tile.
+  static final swapped = ValueNotifier<String?>(null);
 
   static const _width = 104.0;
 
@@ -110,66 +165,45 @@ class VideoPreview extends StatefulWidget {
 }
 
 class _VideoPreviewState extends State<VideoPreview> {
-  int? _texture;
-
-  /// Flipping: the old camera's last frames would show turned for the new one, so the tile
-  /// fades out until the new camera's frames have arrived.
-  bool _flipping = false;
-  Timer? _flip;
-
-  @override
-  void didUpdateWidget(VideoPreview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.call.frontCamera == widget.call.frontCamera) return;
-    _flipping = true;
-    _flip?.cancel();
-    _flip = Timer(const Duration(milliseconds: 900), () {
-      if (mounted) setState(() => _flipping = false);
-    });
-  }
-
-  @override
-  void dispose() {
-    _flip?.cancel();
-    super.dispose();
-  }
+  (int, int)? _textures;
 
   @override
   void initState() {
     super.initState();
     TelecomBridge.instance.videoTextures(widget.call.id).then((t) {
-      if (mounted) setState(() => _texture = t?.$2);
+      if (mounted) setState(() => _textures = t);
     }, onError: (Object _) {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = _texture;
-    final preview = VideoPreview.upright(widget.call);
-    return SizedBox(
-      width: VideoPreview._width,
-      height: VideoPreview.heightFor(widget.call),
-      child: t == null
-          ? null
-          : AnimatedOpacity(
-              opacity: _flipping ? 0 : 1,
-              // Out at once (the stale frames mustn't show), back in gently.
-              duration: _flipping || MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 150),
-              child: ClipPath(
-                clipper: ShapeBorderClipper(shape: SquircleBorder(borderRadius: BorderRadius.circular(18))),
-                child: FittedBox(
-                  fit: BoxFit.cover,
-                  clipBehavior: Clip.hardEdge,
-                  child: SizedBox(
-                    width: preview.width,
-                    height: preview.height,
-                    child: Texture(textureId: t),
+    final call = widget.call;
+    final t = _textures;
+    return Semantics(
+      button: true,
+      label: context.l10n.swapVideos,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => VideoPreview.swapped.value = VideoPreview.swapped.value == call.id ? null : call.id,
+        child: SizedBox(
+          width: VideoPreview._width,
+          height: VideoPreview.heightFor(call),
+          child: t == null
+              ? null
+              : ClipPath(
+                  clipper: ShapeBorderClipper(shape: SquircleBorder(borderRadius: BorderRadius.circular(18))),
+                  child: ValueListenableBuilder(
+                    valueListenable: VideoPreview.swapped,
+                    builder: (context, _, _) => !_swapped(call)
+                        ? _Camera(call: call, texture: t.$2)
+                        : _theirs(call)
+                        ? _fill(t.$1, call.peerSize)
+                        // Swapped while only we send: their side of the tile stays black.
+                        : const ColoredBox(color: Colors.black),
                   ),
                 ),
-              ),
-            ),
+        ),
+      ),
     );
   }
 }

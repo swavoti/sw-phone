@@ -15,4 +15,10 @@ abstract final class AppInfo {
 
   /// Where Settings › Help & feedback › Send feedback mails to (not shown in the app).
   static const feedbackEmail = 'arhamraza399@gmail.com';
+
+  /// The community server, linked from Settings › Help & feedback (and the website's footer).
+  static const discordUrl = 'https://discord.gg/yyKKr5nxbk';
+
+  /// Settings › Support One Dialer's Rate on Google Play and Share One Dialer.
+  static const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.syedarhamraza.onedialer';
 }

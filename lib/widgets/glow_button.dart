@@ -15,7 +15,7 @@ class GlowButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onTap,
-    this.color = OneUITheme.callGreen,
+    this.color,
     this.lit = true,
     this.busy = false,
     this.busyLabel,
@@ -26,7 +26,7 @@ class GlowButton extends StatelessWidget {
 
   final String label;
   final VoidCallback? onTap;
-  final Color color;
+  final Color? color;
   final bool lit;
   final bool busy;
 
@@ -95,7 +95,7 @@ class GlowButton extends StatelessWidget {
       label: busy ? busyLabel ?? label : label,
       excludeSemantics: true,
       child: lit
-          ? LitButton(color: color, shape: const StadiumBorder(), child: body)
+          ? LitButton(color: color ?? context.palette.green, shape: const StadiumBorder(), child: body)
           : ListenableBuilder(
               listenable: OneUIEffectsController.instance,
               builder: (context, body) {

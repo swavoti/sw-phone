@@ -30,4 +30,17 @@ void main() {
     expect(page, same(OneUIPalette.light));
     expect(glass, same(OneUIPalette.light));
   });
+
+  test("palettes hold ColorOS 17's COUI colours", () {
+    // docs/research/coloros17-dialer-colors.md: light / dark.
+    expect(OneUIPalette.light.accent, const Color(0xFF00BD13));
+    expect(OneUIPalette.dark.accent, const Color(0xFF24B232));
+    expect(OneUIPalette.light.green, const Color(0xFF00BD13));
+    expect(OneUIPalette.dark.green, const Color(0xFF24B232));
+    expect(OneUIPalette.light.error, const Color(0xFFDB382C));
+    expect(OneUIPalette.dark.error, const Color(0xFFFF6C61));
+    expect(OneUIPalette.dark.textPrimary, const Color(0xE6FFFFFF));
+    expect(OneUIPalette.light.textSecondary, const Color(0x8A000000));
+    expect(OneUIPalette.lightFlat.accent, OneUIPalette.light.accent);
+  });
 }

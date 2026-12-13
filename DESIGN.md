@@ -2,33 +2,37 @@
 name: One Dialer
 description: A private Android phone app in ColorOS 17's frosted glass, over pitch black.
 colors:
-  call-green: "#00C216"
-  dial-green: "#5BB450"
+  call-green: "#24B232"
+  call-green-light: "#00BD13"
+  dial-green: "#24B232"
   phone-green: "#00C05A"
-  action-blue: "#5390F5"
-  alert-coral: "#F07167"
+  alert-coral: "#FF6C61"
+  alert-coral-light: "#DB382C"
+  answer-green: "#00BD13"
+  decline-red: "#EB3B2F"
+  hang-up-red: "#DB382C"
   pitch-black: "#000000"
-  charcoal-card: "#1C1C1E"
-  charcoal-card-raised: "#262628"
-  charcoal-pill: "#2C2C2E"
-  charcoal-pill-active: "#3E3E42"
-  smoke-glass: "#222226B3"
-  smoke-modal: "#202024C4"
-  text-white: "#FFFFFF"
-  text-ash: "#9E9EA4"
-  text-graphite: "#6A6A70"
-  section-mist: "#D4D4D8"
-  hairline-dark: "#FFFFFF1A"
-  light-page: "#F2F3F5"
-  light-page-flat: "#E9E9EE"
+  charcoal-card: "#1A1A1A"
+  charcoal-card-raised: "#333333"
+  charcoal-pill: "#262626"
+  charcoal-pill-active: "#404040"
+  smoke-glass: "#1E1E1EB3"
+  smoke-modal: "#1E1E1EC4"
+  text-white: "#FFFFFFE6"
+  text-ash: "#FFFFFF8A"
+  text-graphite: "#FFFFFF4D"
+  section-mist: "#FFFFFFB8"
+  hairline-dark: "#FFFFFF33"
+  light-page: "#F0F1F2"
+  light-page-flat: "#EBEBEB"
   light-card: "#FFFFFF"
-  light-pill: "#F5F5F8"
-  light-text: "#000000"
-  light-text-secondary: "#5E5E63"
-  light-text-tertiary: "#8E8E93"
+  light-pill: "#F5F5F5"
+  light-text: "#000000E6"
+  light-text-secondary: "#0000008A"
+  light-text-tertiary: "#00000042"
   light-glass: "#FFFFFFE6"
   light-modal: "#FFFFFFF2"
-  hairline-light: "#0000001A"
+  hairline-light: "#0000001F"
 typography:
   display:
     fontFamily: "sans-serif (the phone's own system font)"
@@ -134,26 +138,26 @@ Everything is designed at 420 dp wide and scaled to the screen, and the whole lo
 
 ## Colors
 
-A near-monochrome charcoal-on-black world where green means "call" and almost nothing else is coloured.
+A near-monochrome charcoal-on-black world where green means "call" and almost nothing else is coloured. Every value is ColorOS 17's own COUI palette, read from OnePlus's dialer and call-screen APKs (`docs/research/coloros17-dialer-colors.md`); pages read the light or dark value through `context.palette`.
 
 ### Primary
-- **Call Green** (call-green): ColorOS's vivid flat green, the keypad's Call button and the lit `GlowButton`. Drawn with a thin rim (white on top, brighter green beneath), a soft green shadow and a green press glow.
-- **Dial Green** (dial-green): the softer green of the round dialpad button beside the nav bar.
-- **Phone Green** (phone-green): the brand green: launcher icon, Play badges, the website, answer affordances.
+- **Call Green** (call-green, call-green-light): ColorOS's call green, the keypad's Call button, the dialpad button and the lit `GlowButton`. Drawn with a thin rim (white on top, brighter green beneath), a soft green shadow and a green press glow.
+- **Answer Green / Decline Red / Hang-up Red** (answer-green, decline-red, hang-up-red): the call screen's buttons, each with a glow of its own hue at 40%.
+- **Phone Green** (phone-green): the brand green: launcher icon, Play badges, the website.
 
 ### Secondary
-- **Action Blue** (action-blue): text actions and selected controls (switch, "Add", search matches, the keypad's T9 highlights). Never a fill for large surfaces.
+- **Accent** (call-green, call-green-light): there is no blue. Like the ColorOS dialer, whose accent is the system green, controls (switches, radios, check marks, cursors, selection, text buttons) and accent text (links, "Add", search matches, the keypad's T9 highlights) use the call green. Never a fill for large surfaces.
 
 ### Tertiary
-- **Alert Coral** (alert-coral): destructive and warning states (delete, block warnings, missed-call red). The call screen's Decline/Hang up red lives with the call controls.
+- **Alert Red** (alert-coral, alert-coral-light): ColorOS's error red for destructive and warning states (delete, block warnings, missed calls).
 
 ### Neutral
 - **Pitch Black** (pitch-black): the dark page. Pure black, for OLED.
 - **Charcoal Card / Raised** (charcoal-card, charcoal-card-raised): grouped-row cards and their pressed/highlighted state.
 - **Charcoal Pill / Active** (charcoal-pill, charcoal-pill-active): inset pills, the nav bar's selected tab.
 - **Smoke Glass** (smoke-glass, ~70% charcoal): the flat floating fill below Full effects; **Smoke Modal** (smoke-modal) is denser so long sheet content stays legible.
-- **White / Ash / Graphite** (text-white, text-ash, text-graphite): primary, secondary (values, subtitles, card headers) and tertiary text. **Section Mist** (section-mist) for section headers and inactive nav icons.
-- **Light mode** (light-*): grey page (#F2F3F5 at Full, darker #E9E9EE below it so shadowless pills still stand out), white cards, black text, near-white glass with ColorOS 17's two-layer haze shadow.
+- **White / Ash / Graphite** (text-white, text-ash, text-graphite): primary (90%), secondary (54%: values, subtitles, card headers) and tertiary (30%) text: white at a fixed opacity, as ColorOS does, so text reads the same on black, cards and glass. **Section Mist** (section-mist, 72%) for section headers and inactive nav icons.
+- **Light mode** (light-*): grey page (#F0F1F2 at Full, darker #EBEBEB below it so shadowless pills still stand out), white cards, black text at 90/54/26%, near-white glass with ColorOS 17's two-layer haze shadow.
 
 ### Named Rules
 **The Lit Green Rule.** Green is light, not paint: only the call action glows green, and at most one green button is lit per screen.

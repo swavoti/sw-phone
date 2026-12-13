@@ -9,6 +9,8 @@ export const es: Dict = {
     beta: "Ahora en beta cerrada en Google Play.",
     recorderTitle: "One Recorder · One Dialer",
     recorderDescription: "Graba tus llamadas en One Dialer con One Recorder, una pequeña app complementaria que instalas desde esta web. Cómo configurarla y qué esperar.",
+    safetyTitle: "¿Es seguro One Dialer? · One Dialer",
+    safetyDescription: "Qué puede y qué no puede hacer One Dialer en tu teléfono, qué envía y cómo comprobarlo todo por ti mismo.",
   },
   nav: {
     label: "Sitio",
@@ -18,6 +20,9 @@ export const es: Dict = {
     getApp: "Descargar la app",
     joinBeta: "Únete a la beta",
     beta: "Beta",
+    // The header's menu button on phones, for screen readers.
+    menu: "Menú",
+    closeMenu: "Cerrar menú",
   },
   stage: {
     headline: ["Llamadas,", "en", "cristal."],
@@ -117,6 +122,10 @@ export const es: Dict = {
         a: "No. Tu historial de llamadas y tus contactos se quedan en tu teléfono. La política de privacidad indica exactamente qué se envía, como los informes de fallos.",
       },
       {
+        q: "¿Es seguro One Dialer?",
+        a: "Sí. Su código es público, la versión de Google Play se compila a partir de ese código en los servidores de GitHub, y tus llamadas y contactos nunca salen de tu teléfono. [Compruébalo tú mismo](/es/safety/).",
+      },
+      {
         q: "Tengo One Dialer como archivo APK.",
         a: "Esa copia no es oficial: no recibirá actualizaciones y podría estar modificada. Desinstálala y luego instala One Dialer desde Google Play.",
         aBeta: "Esa copia no es oficial: no recibirá actualizaciones y podría estar modificada. Desinstálala y luego únete aquí a la beta para conseguirla desde Google Play.",
@@ -133,6 +142,7 @@ export const es: Dict = {
     label: "Pie de página",
     recorder: "One Recorder",
     privacy: "Política de privacidad (inglés)",
+    safety: "¿Es seguro?",
     contact: "Contacto",
     language: "Idioma",
   },
@@ -329,6 +339,113 @@ export const es: Dict = {
               "Las leyes sobre grabación varían según el país. En algunos todos los participantes deben estar de acuerdo. Eres responsable de avisar a la otra persona y obtener su consentimiento cuando se exija.",
             ],
           },
+        ],
+      },
+    ],
+  },
+  safety: {
+    back: "Volver a One Dialer",
+    title: "¿Es seguro?",
+    h1: "¿Es",
+    h1b: "seguro?",
+    lead: "Sí, y no tienes que fiarte de la palabra de nadie. El código de One Dialer, cómo se compila y lo que envía están a la vista de cualquiera.",
+    code: "Leer el código",
+    canTitle: "Lo que puede hacer",
+    can: [
+      "Hacer, contestar y colgar llamadas a través del framework Telecom de Android, como la app de teléfono que trae tu móvil.",
+      "Leer y editar tu historial de llamadas y tus contactos, para mostrar Recientes, nombres y fotos. Se quedan en tu teléfono.",
+      "Mostrar notificaciones de llamada y la pantalla de llamada entrante sobre la pantalla de bloqueo.",
+      "Usar la cámara solo durante una videollamada del operador, y solo después de pedírtelo.",
+      "Cambiar No molestar solo si activas las llamadas VIP y lo permites.",
+      "Conectarse a internet para informes de fallos, estadísticas de uso y notas de la versión, que se detallan más abajo.",
+    ],
+    cantTitle: "Lo que no puede hacer",
+    cant: [
+      "Usar tu micrófono. No tiene ese permiso: el sonido de la llamada lo llevan Android y tu operador, no One Dialer.",
+      "Leer tus mensajes ni ver tu ubicación. Tampoco tiene esos permisos.",
+      "Subir tus llamadas, tu historial ni tus contactos. No hay cuenta ni servidor de One Dialer al que enviarlos.",
+      "Mostrarte anuncios ni rastrearte para ellos. No tiene anuncios y no usa tu ID de publicidad.",
+    ],
+    toc: "En esta página",
+    copy: "Copiar prompt",
+    copied: "Copiado",
+    sections: [
+      {
+        id: "open-source",
+        title: "Cada línea es pública",
+        blocks: [
+          { p: "One Dialer es de código abierto con licencia GPL-3.0. Todo su código está [en GitHub]({repo}), donde cualquiera puede leerlo, buscar algo sospechoso o compilar la app por su cuenta." },
+          { p: "Cada cambio es una pull request pública, así que nada se puede colar a escondidas." },
+        ],
+      },
+      {
+        id: "built-in-public",
+        title: "Compilada en público",
+        blocks: [
+          { p: "La versión de Google Play no se compila en el ordenador del desarrollador. La compilan los servidores de GitHub a partir del código público con el [flujo de publicación]({repo}/actions/workflows/release.yml), y su registro es público." },
+          { p: "Antes de cada subida a Google Play, el código de esa versión se [etiqueta en GitHub]({repo}/tags), así que cada versión de Play se puede cotejar con su código." },
+        ],
+      },
+      {
+        id: "what-leaves",
+        title: "Qué sale de tu teléfono",
+        blocks: [
+          { p: "**Tus llamadas, tu historial y tus contactos, nunca.** Por internet solo sale esto:" },
+          {
+            ul: [
+              "**Informes de fallos** a Firebase Crashlytics de Google: la versión de la app, el modelo del teléfono, la versión de Android y el punto del código donde falló.",
+              "**Estadísticas de uso** a Firebase Analytics de Google: instalaciones, con qué frecuencia y durante cuánto tiempo se usa la app, la versión de la app, el modelo del teléfono, la versión de Android, el idioma y el país.",
+              "**Informes de lentitud**, también a Firebase, cuando la app se congela o va muy lenta: nombres de pantallas y tiempos.",
+              "**Notas de la versión**, descargadas de este sitio web cuando Google Play tiene una actualización. No se envía nada sobre ti.",
+            ],
+          },
+          { p: "Ninguno incluye números de teléfono, nombres de contactos, historial de llamadas ni mensajes. Van a Google, no a un servidor del desarrollador, y sirven para encontrar y corregir errores. La [política de privacidad](/privacy/) (en inglés) lo detalla todo." },
+        ],
+      },
+      {
+        id: "check",
+        title: "Compruébalo tú mismo",
+        blocks: [
+          {
+            ol: [
+              "**Mira sus permisos.** En tu teléfono, abre Ajustes › Aplicaciones › One Dialer › Permisos. Ahí está todo lo que puede usar, y puedes desactivar lo que quieras.",
+              "**Lee la sección Seguridad de los datos** en la [página de One Dialer en Google Play]({play}). Google exige que coincida con lo que hace la app.",
+              "**Observa su tráfico.** Un monitor de red como [PCAPdroid](https://github.com/emanuele-f/PCAPdroid), de código abierto, muestra cada conexión que hace una app. Las de One Dialer van solo a Firebase de Google y a este sitio web.",
+              "**Lee el código**, o pide a alguien de confianza que lo haga. La [lista de permisos]({repo}/blob/main/android/app/src/main/AndroidManifest.xml) explica para qué sirve cada uno.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "ask-ai",
+        title: "Compruébalo con IA",
+        blocks: [
+          { p: "No hace falta que leas el código tú mismo para que lo revisen. Un asistente de IA como ChatGPT, Gemini o Claude puede leer el código de One Dialer y responder tus preguntas sobre él, en tu idioma." },
+          {
+            ol: [
+              "**Dale el código.** Pega el enlace a [One Dialer en GitHub]({repo}). Si tu asistente no abre enlaces, descarga allí el código (Code › Download ZIP) y súbelo, o pega la [lista de permisos]({repo}/blob/main/android/app/src/main/AndroidManifest.xml): es corta y es todo lo que la app puede hacer.",
+              "**Pega el prompt de abajo**, o pregunta con tus propias palabras.",
+              "**Revisa sus respuestas.** El prompt le pide el archivo y la línea de cada una: míralo tú mismo.",
+            ],
+          },
+          { prompt: "Quiero saber si la app de Android One Dialer es segura. Su código fuente es público: {repo}\n\nEl código de la app está en lib/ (la interfaz en Flutter) y android/ (la parte en Kotlin que se comunica con el sistema telefónico de Android). Los permisos que pide están en android/app/src/main/AndroidManifest.xml.\n\nLee el código y dime:\n1. Cada permiso que tiene la app y para qué lo usa realmente el código.\n2. Cada servidor al que se conecta la app y qué datos le envía exactamente.\n3. Si mis contactos, mi historial de llamadas, números de teléfono, mensajes, ubicación o el audio de las llamadas salen alguna vez del teléfono, o se guardan donde otras apps podrían leerlos.\n4. Qué bibliotecas o servicios de terceros reciben datos, y cuáles.\n5. Cualquier cosa oculta u ofuscada, código que se descarga y se ejecuta después, o un comportamiento que no coincida con lo que la app dice que hace.\n\nEn cada respuesta, indica el archivo y la línea donde lo encontraste. Después dame una conclusión breve en palabras sencillas y enumera lo que no pudiste comprobar. Si no puedes abrir el código, dilo en lugar de adivinar." },
+          { p: "Después pregunta lo que quieras saber, por ejemplo:" },
+          {
+            ul: [
+              "¿Esta app envía mis contactos, mi historial de llamadas o números de teléfono a algún sitio?",
+              "¿A qué servidores se conecta esta app y qué les envía?",
+              "¿Esta app muestra anuncios o me rastrea?",
+              "¿Hay algo en este código que parezca oculto o sospechoso?",
+            ],
+          },
+          { p: "La IA puede equivocarse y solo conoce el código que le das. Por eso importa que sea el mismo código con el que se [compila la versión de Google Play](#built-in-public): lo que lee es lo que tienes en el teléfono." },
+        ],
+      },
+      {
+        id: "questions",
+        title: "¿Aún tienes dudas?",
+        blocks: [
+          { p: "Pregunta en público: [abre una incidencia en GitHub]({repo}/issues) y la respuesta quedará a la vista de todos. Si encuentras algo mal, infórmalo igual. O [escribe al desarrollador](mailto:{email})." },
         ],
       },
     ],

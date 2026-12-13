@@ -70,6 +70,7 @@
     <string name="hide_dev">Turn off Developer options</string>
     <string name="hide_dev_detail">After the recording service starts, Developer options, USB and Wireless debugging go off, so banking apps open. Recording keeps working</string>
     <string name="setup_restart_blocked">This phone refused it. On ColorOS, turn on Developer options › Disable system optimization, then tap here</string>
+    <string name="setup_restart_blocked_monitoring">This phone refused it. On ColorOS, turn on Developer options › Disable permission monitoring, then tap here</string>
     <string name="hide_dev_keep_wireless">Developer options and USB debugging go off after the recording service starts, so most banking apps open. This phone needs Wireless debugging to stay on</string>
     <string name="hide_dev_keep_usb">Developer options go off after the recording service starts, so many banking apps open. This phone needs USB debugging to stay on</string>
     <string name="hide_dev_keep_both">Developer options go off after the recording service starts, so some banking apps open. This phone needs USB and Wireless debugging to stay on</string>
@@ -94,9 +95,9 @@
     <string name="pair_again_detail">If the recording service won\'t start any more. Your recordings and settings stay</string>
     <string name="off_wifi">Keep recording away from Wi-Fi</string>
     <string name="off_wifi_detail">Keeps USB debugging on, so the recording service keeps running when Wi-Fi goes. Some banking apps won\'t open while it\'s on</string>
-    <string name="off_wifi_needs_restart">Needs Start after a reboot, so One Recorder can keep USB debugging on</string>
     <string name="stopped_title">Recording both sides stopped</string>
     <string name="stopped_detail">Wi-Fi is back, but the recording service couldn\'t start by itself. Tap to start it again. Wireless debugging needs this network allowed: Always allow on this network</string>
+    <string name="stopped_wireless_off">This phone doesn\'t let One Recorder turn Wireless debugging back on by itself. Tap, turn it on in Developer options (tap Build number 7 times if they\'re hidden), then go back: the recording service starts again</string>
     <string name="version">One Recorder %1$s</string>
     <string name="section_about">About</string>
     <string name="update_title">Software update</string>

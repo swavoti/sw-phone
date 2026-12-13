@@ -1,5 +1,6 @@
 import 'package:dialer/core/prefs/dialer_prefs.dart';
 import 'package:dialer/features/contacts/contacts_widgets.dart';
+import 'package:dialer/features/search/search_screen.dart';
 import 'package:dialer/main.dart' as app;
 import 'package:dialer/widgets/one_ui_floating_nav_bar.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,10 @@ void main() {
 
   testWidgets('frame timings per visual-effects level', (tester) async {
     app.main();
+    // A cold start right after the install takes longer than one settle.
+    for (var i = 0; i < 50 && find.byType(OneUIFloatingNavBar).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
     await _settle(tester);
     final prefs = DialerPrefs.instance;
     final saved = prefs.visualEffects.value;
@@ -28,6 +33,7 @@ void main() {
         await _settle(tester);
         final scenarios = <String, Object>{};
         Future<void> measure(String name, Future<void> Function() run) async {
+          if (_only.isNotEmpty && name != _only) return;
           scenarios[name] = await _timed(hz, run);
         }
 
@@ -51,6 +57,16 @@ void main() {
           await tester.tap(find.byTooltip('More options'));
           await _settle(tester);
           await _back(tester);
+        });
+        // The search button morphing into the field and Cancel, and back (three times).
+        await measure('search', () async {
+          for (var i = 0; i < 3; i++) {
+            await tester.tap(find.byTooltip('Search'));
+            // Open a moment, as when reading it: past the open, so the close brings the page back.
+            await tester.pump(const Duration(milliseconds: 1500));
+            await tester.tap(find.descendant(of: find.byType(SearchScreen), matching: find.text('Cancel')));
+            await _settle(tester);
+          }
         });
         await measure('keypad', () async {
           await tester.tap(find.byTooltip('Show keypad'));
@@ -82,6 +98,9 @@ void main() {
     binding.reportData = results;
   });
 }
+
+/// `--dart-define=PERF_ONLY=<scenario>` measures just that one (each level still runs).
+const _only = String.fromEnvironment('PERF_ONLY');
 
 /// Six flings down, six back up.
 Future<void> _flings(WidgetTester tester, Finder list) async {

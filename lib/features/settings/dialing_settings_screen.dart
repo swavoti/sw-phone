@@ -8,6 +8,7 @@ import '../../theme/one_ui_theme.dart';
 import '../../widgets/choice_row.dart';
 import '../../widgets/cos_subpage.dart';
 import '../../widgets/one_ui_group_card.dart';
+import '../../widgets/showcase_picker.dart';
 import '../keypad/keypad_screen.dart' show keypadTwoCallButtons;
 import '../keypad/speed_dial_screen.dart';
 import 'settings_screen.dart' show openSystemSetting;
@@ -41,7 +42,6 @@ class _DialingSettingsScreenState extends State<DialingSettingsScreen> {
           builder: (context, _) => Column(
             children: [
               OneUIGroupCard(
-                headerTitle: l10n.callsRows,
                 items: [
                   choiceRow(
                     context,
@@ -71,7 +71,6 @@ class _DialingSettingsScreenState extends State<DialingSettingsScreen> {
                 ],
               ),
               OneUIGroupCard(
-                headerTitle: l10n.callsAndContactsRows,
                 items: [
                   switchRow(
                     l10n.swipeToCall,
@@ -161,7 +160,6 @@ class _SimSettingsScreenState extends State<SimSettingsScreen> with WidgetsBindi
         ListenableBuilder(
           listenable: Listenable.merge([prefs.recentTap, prefs.swipeToCall]),
           builder: (context, _) => OneUIGroupCard(
-            headerTitle: l10n.chooseSimForCalls,
             items: [
               choiceRow(
                 context,
@@ -223,6 +221,15 @@ class KeypadSettingsScreen extends StatefulWidget {
 class _KeypadSettingsScreenState extends State<KeypadSettingsScreen> {
   List<SimCard> _sims = const [];
 
+  /// [DialerPrefs.simpleKeypad] as the picker's value; only this page changes it.
+  final _style = ValueNotifier(DialerPrefs.instance.simpleKeypad.value ? 'simple' : 'buttons');
+
+  @override
+  void dispose() {
+    _style.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -239,6 +246,21 @@ class _KeypadSettingsScreenState extends State<KeypadSettingsScreen> {
     return CosSubpage(
       title: l10n.keypadSettings,
       children: [
+        ShowcasePicker(
+          value: _style,
+          onPick: (v) {
+            _style.value = v;
+            prefs.setSimpleKeypad(v == 'simple');
+          },
+          options: [
+            ShowcaseOption(
+              value: 'buttons',
+              label: l10n.keypadStyleButtons,
+              preview: const _KeypadPreview(simple: false),
+            ),
+            ShowcaseOption(value: 'simple', label: l10n.keypadStyleSimple, preview: const _KeypadPreview(simple: true)),
+          ],
+        ),
         // Shows what the keypad does now, including before it's been chosen ([keypadTwoCallButtons]).
         ListenableBuilder(
           listenable: Listenable.merge([prefs.keypadSimButtons, prefs.simChoice]),
@@ -260,6 +282,92 @@ class _KeypadSettingsScreenState extends State<KeypadSettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A [PhonePreview] of the keypad sheet over the Calls list: keys on their pills, or [simple] bare.
+class _KeypadPreview extends StatelessWidget {
+  const _KeypadPreview({required this.simple});
+
+  final bool simple;
+
+  static const _keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+
+  @override
+  Widget build(BuildContext context) {
+    Widget key(Widget child, {Color? color}) => Container(
+      height: 17,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        color: color ?? (simple ? null : Colors.white.withValues(alpha: .13)),
+        shape: const StadiumBorder(),
+      ),
+      child: child,
+    );
+    Widget row(List<Widget> keys) => Row(
+      children: [
+        for (final (i, k) in keys.indexed) ...[if (i > 0) const SizedBox(width: 5), Expanded(child: k)],
+      ],
+    );
+    Widget bar(double width) => Container(
+      width: width,
+      height: 4,
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(2)),
+    );
+    const icon = Color(0xCCFFFFFF);
+    return PhonePreview(
+      showCaller: false,
+      background: const ColoredBox(color: Colors.black),
+      child: Stack(
+        children: [
+          // The Calls list behind the sheet.
+          Positioned(
+            left: 10,
+            top: 18,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final w in const <double>[50, 34, 56, 30, 46, 38]) bar(w),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(7, 12, 7, 16),
+              decoration: const BoxDecoration(
+                color: Color(0xFF161618),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+              ),
+              child: Column(
+                spacing: 4,
+                children: [
+                  for (var r = 0; r < 4; r++)
+                    row([
+                      for (final d in _keys.skip(r * 3).take(3))
+                        key(
+                          Text(
+                            d,
+                            textScaler: TextScaler.noScaling,
+                            style: const TextStyle(fontSize: 10, height: 1, color: Colors.white),
+                          ),
+                        ),
+                    ]),
+                  row([
+                    key(const Icon(Icons.dialpad_rounded, size: 10, color: icon)),
+                    key(const Icon(Icons.call_rounded, size: 10, color: Colors.white), color: context.palette.green),
+                    key(const Icon(Icons.backspace_outlined, size: 9, color: icon)),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

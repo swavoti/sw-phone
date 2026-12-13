@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/contacts/contacts_repository.dart';
@@ -200,7 +201,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (selected == null) ...[
-            if (r.starred) const Icon(Icons.star_rounded, size: 18, color: Color(0xFFFFB400)),
+            if (r.starred) Icon(Icons.star_rounded, size: 18, color: context.palette.yellow),
             IconButton(
               key: _menuKeys.putIfAbsent(r.name, GlobalKey.new),
               tooltip: l10n.moreOptions,
@@ -268,9 +269,8 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                       onTap: () => _save(picked),
                     ),
                     OneUIFloatingActionBarItem(
-                      icon: Icons.delete_outline_rounded,
+                      icon: CupertinoIcons.trash,
                       label: l10n.delete,
-                      color: OneUITheme.accentRed,
                       onTap: () => _delete(picked),
                     ),
                   ]),

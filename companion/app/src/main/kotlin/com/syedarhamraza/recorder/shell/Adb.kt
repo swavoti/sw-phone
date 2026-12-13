@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicReference
 class Adb private constructor(private val files: File) : AbsAdbConnectionManager() {
     companion object {
         private const val DAY_MS = 86_400_000L
+        private val HEX = Regex("0x[0-9a-fA-F]+") // SSL errors carry a fresh pointer each time
         private const val LOCALHOST = "127.0.0.1"
         /** What `adb tcpip 5555`, run on a computer over USB, opens: no Wi-Fi needed, until the next reboot. */
         private const val LOCAL_PORT = 5555
@@ -119,14 +120,21 @@ class Adb private constructor(private val files: File) : AbsAdbConnectionManager
     @Volatile var refused = false
         private set
 
+    @Volatile private var lastFailure: String? = null
+
     /**
      * Connects to adbd's local TCP port when a computer opened it, else to Wireless debugging (found
      * over mDNS); false when neither answers or this app isn't trusted.
      */
     fun connectNow(context: Context, timeoutMs: Long): Boolean = try {
-        (isConnected || connectLocal() || autoConnect(context, timeoutMs)).also { refused = false }
+        (isConnected || connectLocal() || autoConnect(context, timeoutMs)).also { refused = false; lastFailure = null }
     } catch (e: Exception) {
-        RecLog.w("Wireless debugging connect failed", e)
+        // Starts retry every second and fail the same way: one line per new reason, not a stack trace each.
+        val reason = generateSequence(e as Throwable) { it.cause }.joinToString(" <- ") {
+            "${it.javaClass.simpleName}: ${it.message.orEmpty().replace(HEX, "0x").replace(Regex("\\s+"), " ")}"
+        }
+        if (reason != lastFailure) RecLog.w("Wireless debugging connect failed: $reason")
+        lastFailure = reason
         // adbd fails the TLS handshake for a key it doesn't trust (CERTIFICATE_VERIFY_FAILED).
         refused = generateSequence(e as Throwable) { it.cause }.any { it is javax.net.ssl.SSLException }
         false

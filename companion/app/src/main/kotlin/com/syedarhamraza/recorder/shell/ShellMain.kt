@@ -43,14 +43,14 @@ object ShellMain {
     private const val SHELL = "com.android.shell"
     private const val CHUNK_BYTES = 2048 // ~21 ms of 16-bit mono
 
-    /** HIDE and SHOW switch Developer options for One Recorder where it couldn't be granted WRITE_SECURE_SETTINGS. */
+    /** HIDE and SHOW switch Developer options, USB_ON and USB_OFF USB debugging, for One Recorder where it couldn't be granted WRITE_SECURE_SETTINGS. */
     /** INSTALL takes One Recorder's own update (Setup › Software update), so it installs with no prompt. */
     /** LOG answers with the helper's own log file, for One Recorder's report. */
-    enum class Request { PING, PCM, QUIT, HIDE, SHOW, INSTALL, LOG }
+    enum class Request { PING, PCM, QUIT, HIDE, SHOW, USB_ON, USB_OFF, INSTALL, LOG }
 
     private const val MAX_APK = 100L * 1024 * 1024
 
-    /** `<token> ping|pcm|quit|hide|show|log`, or `<token> install <bytes>`: anything else, or a wrong token, is dropped. */
+    /** `<token> ping|pcm|quit|hide|show|usb|nousb|log`, or `<token> install <bytes>`: anything else, or a wrong token, is dropped. */
     fun parse(line: String?, token: String): Request? {
         val parts = line?.trim()?.split(' ') ?: return null
         if (parts.size !in 2..3 || !MessageDigest.isEqual(parts[0].toByteArray(), token.toByteArray())) return null
@@ -61,6 +61,8 @@ object ShellMain {
             "quit" -> Request.QUIT
             "hide" -> Request.HIDE
             "show" -> Request.SHOW
+            "usb" -> Request.USB_ON
+            "nousb" -> Request.USB_OFF
             "log" -> Request.LOG
             else -> null
         }
@@ -130,8 +132,10 @@ object ShellMain {
             }
             Request.QUIT -> log("quit: asked to").also { exitProcess(0) }
             // Debugging stays on: some phones restart adbd when it goes off, which would end the helper.
-            Request.HIDE -> if (settings("development_settings_enabled", 0)) ok(it)
-            Request.SHOW -> if (settings("development_settings_enabled", 1)) ok(it)
+            Request.HIDE -> if (settings("development_settings_enabled", 0).also { done -> log("hide: $done") }) ok(it)
+            Request.SHOW -> if (settings("development_settings_enabled", 1).also { done -> log("show: $done") }) ok(it)
+            Request.USB_ON -> if (settings("adb_enabled", 1).also { done -> log("USB debugging on: $done") }) ok(it)
+            Request.USB_OFF -> if (settings("adb_enabled", 0).also { done -> log("USB debugging off: $done") }) ok(it)
             Request.LOG -> it.getOutputStream().write(runCatching { File(LOG_PATH).readBytes() }.getOrDefault(ByteArray(0)))
             null -> {}
         }

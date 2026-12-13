@@ -102,8 +102,6 @@ class _OneUIToastWidgetState extends State<_OneUIToastWidget> with SingleTickerP
   /// Above the floating nav bar (8 inset + 60 bar) with a 12px gap.
   static const double _bottom = 80.0;
 
-  static const Color _background = Color(0xFF333336);
-
   Timer? _dismissTimer;
   late final AnimationController _controller = AnimationController(
     vsync: this,
@@ -158,7 +156,7 @@ class _OneUIToastWidgetState extends State<_OneUIToastWidget> with SingleTickerP
                   constraints: const BoxConstraints(maxWidth: 340),
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
                   decoration: BoxDecoration(
-                    color: _background,
+                    color: context.palette.isLight ? Colors.white : const Color(0xFF333333), // ColorOS toast
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: [
                       BoxShadow(

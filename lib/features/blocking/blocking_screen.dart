@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/contacts/contacts_repository.dart';
@@ -53,10 +54,10 @@ class _BlockingScreenState extends State<BlockingScreen> {
           OneUIGroupCard(
             items: [
               OneUIGroupItem(
-                leading: const Icon(Icons.warning_amber_rounded, color: OneUITheme.accentRed),
+                leading: Icon(Icons.warning_amber_rounded, color: context.palette.error),
                 title: l10n.blockingPaused,
                 subtitle: l10n.blockingPausedSubtitle,
-                subtitleColor: OneUITheme.accentRed,
+                subtitleColor: context.palette.error,
                 onTap: _repo.restoreScreening,
               ),
             ],
@@ -389,7 +390,7 @@ class _NumberListScreenState extends State<NumberListScreen> {
                       final selected = _live(entries);
                       return OneUISubpage.actionBar([
                         OneUIFloatingActionBarItem(
-                          icon: Icons.delete_outline_rounded,
+                          icon: CupertinoIcons.trash,
                           label: l10n.remove,
                           isEnabled: selected.isNotEmpty,
                           onTap: () => _remove(selected),

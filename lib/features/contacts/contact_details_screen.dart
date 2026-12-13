@@ -343,7 +343,7 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
                         child: DetailsActionTile(
                           icon: Icons.chat_rounded,
                           label: context.l10n.message,
-                          onTap: () => _bridge.sendSms(primary),
+                          onTap: () => openOrToast(context, () => _bridge.sendSms(primary)),
                         ),
                       ),
                       // Every way to video call them (WhatsApp, Telegram, Meet...); greyed out without one.
@@ -394,7 +394,7 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
                               : context.l10n.addToFavourites,
                           onPressed: () => repo.setFavorite(contact.id, !contact.isFavorite),
                           style: IconButton.styleFrom(
-                            foregroundColor: contact.isFavorite ? const Color(0xFFF7A93B) : context.palette.textPrimary,
+                            foregroundColor: contact.isFavorite ? context.palette.yellow : context.palette.textPrimary,
                             fixedSize: const Size.square(_button),
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
@@ -548,7 +548,7 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
         _ValueRow(
           label: labelDisplay(l10n, labelText(e.label)),
           value: e.address,
-          onTap: () => _bridge.openSystemSettings('url:mailto:${e.address}'),
+          onTap: () => openOrToast(context, () => _bridge.openSystemSettings('url:mailto:${e.address}')),
         ),
       for (final a in c.addresses)
         _ValueRow(
@@ -560,8 +560,11 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
             a.postalCode,
             a.country,
           ].whereType<String>().where((s) => s.isNotEmpty).join(', '),
-          onTap: () => _bridge.openSystemSettings(
-            'url:geo:0,0?q=${Uri.encodeComponent([a.street, a.city, a.country].whereType<String>().join(' '))}',
+          onTap: () => openOrToast(
+            context,
+            () => _bridge.openSystemSettings(
+              'url:geo:0,0?q=${Uri.encodeComponent([a.street, a.city, a.country].whereType<String>().join(' '))}',
+            ),
           ),
         ),
       for (final d in c.events)
@@ -580,7 +583,10 @@ class _ContactDetailsScreenState extends State<ContactDetailsScreen> {
         _ValueRow(
           label: l10n.website,
           value: w.url,
-          onTap: () => _bridge.openSystemSettings('url:${w.url.contains('://') ? w.url : 'https://${w.url}'}'),
+          onTap: () => openOrToast(
+            context,
+            () => _bridge.openSystemSettings('url:${w.url.contains('://') ? w.url : 'https://${w.url}'}'),
+          ),
         ),
       for (final r in c.relations) _ValueRow(label: labelDisplay(l10n, labelText(r.label)), value: r.name),
       for (final n in notes) _ValueRow(label: l10n.notes, value: n),
@@ -917,7 +923,7 @@ class ContactCallLogRow extends StatelessWidget {
         children: [
           Text(
             '$date $time',
-            style: TextStyle(fontSize: 18, color: c.type == CallType.missed ? OneUITheme.accentRed : null),
+            style: TextStyle(fontSize: 18, color: c.type == CallType.missed ? context.palette.error : null),
           ),
           const SizedBox(height: 4),
           Row(

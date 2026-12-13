@@ -8,6 +8,8 @@
     <string name="conference_call">Chiamata in conferenza</string>
     <string name="unknown_caller">Chiamante sconosciuto</string>
     <string name="announce_calling">%1$s ti sta chiamando</string>
+    <!-- Not shown: this file's language code (en, it, de...), so the call announcement picks a voice that speaks it. -->
+    <string name="tts_language">it</string>
     <string name="incoming_call">Chiamata in arrivo</string>
     <string name="island_incoming">In arrivo</string>
     <string name="decline">Rifiuta</string>

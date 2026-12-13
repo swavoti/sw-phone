@@ -33,7 +33,7 @@ autolabeler:
     branch: ['/^fix\/.+/']
   - labels: [skip-changelog]
     branch: ['/^(docs|test|chore|ci|refactor)\/.+/']
-  # These notes go to Google Play, which mustn't hear about the sideloaded recorder (AGENTS.md),
+  # These notes are One Dialer's on Google Play, so One Recorder's changes stay out (AGENTS.md),
   # and develop merged into main, or main brought into develop, isn't a change of its own.
   - labels: [skip-changelog]
     branch: ['/^(feat|fix)\/recorder-.+/', '/^beta\/.+/', '/^develop$/', '/^main$/']

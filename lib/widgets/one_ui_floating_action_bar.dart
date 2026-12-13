@@ -84,7 +84,8 @@ class OneUIFloatingActionBar extends StatelessWidget {
             splashColor: item.isEnabled ? Colors.white.withValues(alpha: 0.08) : Colors.transparent,
             highlightColor: item.isEnabled ? Colors.white.withValues(alpha: 0.04) : Colors.transparent,
             child: SizedBox(
-              width: 68,
+              // Dialer edit: a lone action gets a wider slot so its bar isn't a stub (still under two actions' 156).
+              width: items.length == 1 ? 120 : 68,
               // Cross-fades when an action changes in place (e.g. Renew → Undo).
               child: OneUIMorphSwitcher(
                 animateSize: false,

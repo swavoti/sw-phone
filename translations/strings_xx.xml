@@ -9,6 +9,8 @@
     <string name="conference_call">Conference call</string>
     <string name="unknown_caller">Unknown caller</string>
     <string name="announce_calling">%1$s calling</string>
+    <!-- Not shown: this file's language code (en, it, de...), so the call announcement picks a voice that speaks it. -->
+    <string name="tts_language">en</string>
     <string name="incoming_call">Incoming call</string>
     <string name="island_incoming">Incoming</string>
     <string name="decline">Decline</string>

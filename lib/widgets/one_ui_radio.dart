@@ -10,20 +10,22 @@ import '../theme/one_ui_theme.dart';
 /// - Smooth animated transitions
 class OneUIRadio extends StatelessWidget {
   final bool isSelected;
-  final Color selectedColor;
-  final Color unselectedColor;
+  final Color? selectedColor;
+  final Color? unselectedColor;
   final double size;
 
   const OneUIRadio({
     super.key,
     required this.isSelected,
-    this.selectedColor = OneUITheme.accentBlue,
-    this.unselectedColor = const Color(0xFF5E5E62),
+    this.selectedColor,
+    this.unselectedColor,
     this.size = 22.0,
   });
 
   @override
   Widget build(BuildContext context) {
+    final selectedColor = this.selectedColor ?? context.palette.accent;
+    final unselectedColor = this.unselectedColor ?? context.palette.textTertiary;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,

@@ -10,7 +10,6 @@ import '../../l10n/l10n.dart';
 
 /// Favourites' star, shared by their section header and the letter index.
 const kFavoritesMark = '★';
-const _favoriteStar = Color(0xFFF7A93B);
 
 /// A section's small heading: a letter, or the favourites' star.
 class ContactsSectionHeader extends StatelessWidget {
@@ -27,7 +26,7 @@ class ContactsSectionHeader extends StatelessWidget {
       padding: const EdgeInsets.only(left: 22, bottom: 4),
       alignment: Alignment.bottomLeft,
       child: title == kFavoritesMark
-          ? const Icon(Icons.star_rounded, size: 18, color: _favoriteStar)
+          ? Icon(Icons.star_rounded, size: 18, color: context.palette.yellow)
           : Text(
               title,
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.palette.textSecondary),
@@ -59,7 +58,7 @@ class ContactRow extends StatelessWidget {
   /// The selection box and the selected row's background, which alone listen to selection taps.
   final Widget selectMark;
   final Widget? highlight;
-  final VoidCallback onTap, onLongPress;
+  final VoidCallback? onTap, onLongPress;
 
   /// A grey line under the name (the number picker's number); fits the fixed height.
   final String? subtitle;
@@ -207,7 +206,7 @@ class _FastScrollerState extends State<FastScroller> {
                                   fontSize: (cell * .62).clamp(6.0, 13.0),
                                   fontWeight: FontWeight.w500,
                                   color: l == (_dragLetter ?? current)
-                                      ? OneUITheme.accentGreen
+                                      ? context.palette.accentText
                                       : context.palette.textSecondary,
                                 ),
                               ),
@@ -228,7 +227,7 @@ class _FastScrollerState extends State<FastScroller> {
                     width: 80,
                     height: 80,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: OneUITheme.accentGreen, shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: context.palette.accent, shape: BoxShape.circle),
                     child: Text(_dragLetter!, style: const TextStyle(fontSize: 40, color: Colors.white)),
                   ),
                 ),

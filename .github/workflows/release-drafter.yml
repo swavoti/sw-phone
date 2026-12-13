@@ -5,9 +5,10 @@ name: Release Drafter
 on:
   push:
     branches: [develop]
-  # Labels pull requests by branch name. pull_request_target so it also works on forks' pull
-  # requests; safe here because the job never checks out or runs their code.
-  pull_request_target:
+  # Labels pull requests by branch name. Not pull_request_target: GitHub blocks it in public
+  # repositories since 2 December 2026. Forks' pull requests get a read-only token here, so label
+  # those by hand (a recorder one needs skip-changelog: ../release-drafter.yml).
+  pull_request:
     types: [opened, reopened, synchronize, edited]
 
 permissions:
@@ -25,8 +26,10 @@ jobs:
       - uses: release-drafter/release-drafter@978bb0b30c5ee8cdd332ced253758157150d43f0 # v7.10.0
 
   label:
-    # Dependabot's pull requests come labelled, and its token couldn't add labels anyway.
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.user.login != 'dependabot[bot]'
+    # Dependabot's pull requests come labelled, and its token couldn't add labels anyway; nor could a fork's.
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       # Job permissions replace the workflow's, and the labeller reads ../release-drafter.yml.

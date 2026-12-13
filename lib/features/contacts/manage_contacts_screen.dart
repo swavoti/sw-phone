@@ -144,7 +144,6 @@ class _ManageContactsScreenState extends State<ManageContactsScreen> {
       listenable: Listenable.merge([_prefs.hiddenAccounts, ContactsRepository.instance.allContacts]),
       builder: (context) => [
         OneUIGroupCard(
-          headerTitle: context.l10n.display,
           items: [
             switchRow(context.l10n.showContactPhotos, _prefs.showPhotos, _prefs.setShowPhotos),
             switchRow(context.l10n.onlyContactsWithNumbers, _prefs.onlyWithNumbers, _prefs.setOnlyWithNumbers),
@@ -419,10 +418,11 @@ class _DuplicatesScreen extends StatelessWidget {
                   ),
                 Row(
                   children: [
-                    Expanded(child: _groupAction(l10n.merge, () => _mergeGroups(context, [g]))),
+                    Expanded(child: _groupAction(context, l10n.merge, () => _mergeGroups(context, [g]))),
                     Container(width: 1, height: 20, color: context.palette.divider),
                     Expanded(
                       child: _groupAction(
+                        context,
                         l10n.mergeManually,
                         () =>
                             Navigator.of(context)
@@ -438,9 +438,9 @@ class _DuplicatesScreen extends StatelessWidget {
     );
   }
 
-  Widget _groupAction(String label, VoidCallback onTap) => TextButton(
+  Widget _groupAction(BuildContext context, String label, VoidCallback onTap) => TextButton(
     onPressed: onTap,
-    style: TextButton.styleFrom(foregroundColor: OneUITheme.accentGreen, minimumSize: const Size.fromHeight(52)),
+    style: TextButton.styleFrom(foregroundColor: context.palette.accentText, minimumSize: const Size.fromHeight(52)),
     child: Text(label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
   );
 
@@ -622,7 +622,7 @@ class _MergeDetailsScreenState extends State<_MergeDetailsScreen> {
                 OneUIGroupItem(
                   title: name,
                   onTap: () => setState(() => _name = name),
-                  trailing: OneUIRadio(isSelected: name == _name, selectedColor: OneUITheme.accentGreen),
+                  trailing: OneUIRadio(isSelected: name == _name, selectedColor: context.palette.accent),
                 ),
             ],
           ),

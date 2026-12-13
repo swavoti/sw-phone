@@ -1,6 +1,8 @@
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 
 import '../../app/layout.dart';
@@ -13,7 +15,7 @@ import '../../theme/one_ui_theme.dart';
 import '../../widgets/cos_dialog.dart';
 import '../../widgets/one_ui_floating_action_bar.dart';
 import '../../widgets/one_ui_floating_menu.dart';
-import '../../widgets/one_ui_status_bar_scrim.dart';
+import '../../widgets/one_ui_toast.dart';
 import '../../widgets/call_glass.dart';
 import '../in_call/call_controls.dart';
 import '../../widgets/round_header_controls.dart';
@@ -22,6 +24,7 @@ import '../search/search_screen.dart';
 import '../settings/settings_screen.dart';
 import '../../core/telecom/telecom_bridge.dart';
 import '../../widgets/swipe_action.dart';
+import '../../widgets/place_call.dart';
 import 'call_contact.dart';
 import '../vault/vault.dart';
 import 'contact_actions.dart';
@@ -29,6 +32,7 @@ import 'contact_details_screen.dart';
 import 'contact_sections.dart';
 import 'contacts_widgets.dart';
 import 'manage_contacts_screen.dart';
+import 'reorder_favourites_screen.dart';
 import '../../l10n/l10n.dart';
 
 /// The Contacts tab in the Calls tab's style (ColorOS layout): glass search and menu,
@@ -44,6 +48,7 @@ class ContactsScreen extends StatefulWidget {
 class _ContactsScreenState extends State<ContactsScreen> {
   final _scroll = ScrollController();
   final _menuKey = GlobalKey();
+  final _searchKey = GlobalKey();
   final _currentLetter = ValueNotifier<String?>(null);
   Set<String>? _selected; // null when not selecting
 
@@ -74,7 +79,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
   // --- Sections, recomputed only when the contacts change ----------------------------
 
-  (List<DialerContact>, Set<String>)? _builtFor;
+  (List<DialerContact>, Set<String>, List<String>)? _builtFor;
   List<DialerContact> _shown = const [];
   List<DialerContact> _favourites = const [];
   List<(String, List<DialerContact>)> _sections = const [];
@@ -87,18 +92,22 @@ class _ContactsScreenState extends State<ContactsScreen> {
     final repo = ContactsRepository.instance;
     final source = prefs.onlyWithNumbers.value ? repo.contacts.value : repo.allContacts.value;
     final hidden = prefs.hiddenAccounts.value;
-    if (_builtFor case (final s, final h) when identical(s, source) && identical(h, hidden)) return;
-    _builtFor = (source, hidden);
+    final order = prefs.favouriteOrder.value;
+    if (_builtFor case (final s, final h, final o)
+        when identical(s, source) && identical(h, hidden) && identical(o, order)) {
+      return;
+    }
+    _builtFor = (source, hidden, order);
     final all = _shown = hidden.isEmpty
         ? source
         : [
             for (final c in source)
               if (!(c.accounts.isEmpty ? hidden.contains('|') : c.accounts.every(hidden.contains))) c,
           ];
-    _favourites = [
+    _favourites = orderFavourites([
       for (final c in all)
         if (c.isFavorite) c,
-    ];
+    ], order);
     _sections = [if (_favourites.isNotEmpty) (kFavoritesMark, _favourites), ...sectionContacts(all)];
     // Offsets are measured below the pinned header, which is what `jumpTo` scrolls under.
     var y = _titleHeight;
@@ -157,9 +166,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
           onTap: _shareSelected,
         ),
         OneUIFloatingActionBarItem(
-          icon: Icons.delete_outline_rounded,
+          icon: CupertinoIcons.trash,
           label: context.l10n.delete,
-          color: OneUITheme.accentRed,
           isEnabled: count > 0,
           onTap: _deleteSelected,
         ),
@@ -201,7 +209,13 @@ class _ContactsScreenState extends State<ContactsScreen> {
       destructive: true,
     );
     if (!ok) return;
-    await ContactsRepository.instance.delete(ids);
+    try {
+      await ContactsRepository.instance.delete(ids);
+    } on PlatformException {
+      // Android refused (no permission to change contacts): keep the selection so they can try again.
+      if (mounted) OneUIToast.show(context, context.l10n.couldNotDeleteContacts);
+      return;
+    }
     _endSelection();
   }
 
@@ -212,6 +226,12 @@ class _ContactsScreenState extends State<ContactsScreen> {
     items: [
       OneUIFloatingMenuItem(label: context.l10n.select, onTap: _startSelection),
       OneUIFloatingMenuItem(label: context.l10n.privateVault, onTap: () => PrivateVault.open(context)),
+      if (_favourites.length > 1)
+        OneUIFloatingMenuItem(
+          label: context.l10n.reorderFavourites,
+          onTap: () =>
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReorderFavouritesScreen())),
+        ),
       OneUIFloatingMenuItem(
         label: context.l10n.manageContacts,
         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ManageContactsScreen())),
@@ -239,6 +259,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
           ContactsRepository.instance.hasAccess,
           DialerPrefs.instance.onlyWithNumbers,
           DialerPrefs.instance.hiddenAccounts,
+          DialerPrefs.instance.favouriteOrder,
           DialerPrefs.instance.swipeToCall,
         ]),
         builder: (context, _) => _build(context),
@@ -264,11 +285,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 pinned: true,
                 automaticallyImplyLeading: false,
                 backgroundColor: Colors.transparent,
-                // The page's top blur sits behind the header's pills, not over them.
-                // Ends at the bar's bottom: the big title right under it stays sharp.
-                flexibleSpace: OneUIStatusBarScrim(
-                  height: MediaQuery.paddingOf(context).top + headerBarHeight(context),
-                ),
+                // The page's top blur sits behind the header's pills, not over them, and follows
+                // the big title down as it shifts up (ColorOS).
+                flexibleSpace: TitleScrim(collapse: _collapse),
                 surfaceTintColor: Colors.transparent,
                 scrolledUnderElevation: 0,
                 toolbarHeight: headerBarHeight(context),
@@ -279,13 +298,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   valueListenable: _selectionChanged,
                   builder: (context, _, _) => Stack(
                     children: [
-                      HeaderTitle(collapse: _collapse, text: context.l10n.navContacts, hidden: selecting),
-                      HeaderTitle(
-                        collapse: _collapse,
-                        text: _selectionTitle(context),
-                        centered: true,
-                        hidden: !selecting,
-                      ),
+                      HeaderTitle(collapse: _collapse, text: _selectionTitle(context), hidden: !selecting),
                       scaledToWidth(
                         headerScale(context),
                         _Header(
@@ -294,6 +307,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           onToggleSelectAll: _toggleSelectAll,
                           onCancel: _endSelection,
                           menuKey: _menuKey,
+                          searchKey: _searchKey,
                           onMenu: _openMenu,
                         ),
                       ),
@@ -311,20 +325,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
                       builder: (context, _, _) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Cross-faded between modes, as on Calls.
-                          AnimatedSwitcher(
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 220),
-                            layoutBuilder: (current, previous) =>
-                                Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-                            child: BigTitle(
-                              collapse: _collapse,
-                              text: selecting ? _selectionTitle(context) : context.l10n.navContacts,
-                              // Keyed on the mode only, so the count updates in place.
-                              key: ValueKey(selecting),
-                            ),
-                          ),
+                          // The big title's place; it's drawn over the list (ShiftingTitle).
+                          ShiftingTitle.spacer(context),
                           const SizedBox(height: 2),
                           Text(
                             context.l10n.contactsCount(all.length),
@@ -383,7 +385,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
                         onCall: () => callContact(context, c, rule: DialerPrefs.instance.swipeSim.value),
                         onMessage: () async {
                           final number = c.callNumber ?? await chooseNumber(context, c);
-                          if (number != null) await TelecomBridge.instance.sendSms(number);
+                          if (number == null || !context.mounted) return;
+                          await openOrToast(context, () => TelecomBridge.instance.sendSms(number));
                         },
                         child: row,
                       );
@@ -393,6 +396,17 @@ class _ContactsScreenState extends State<ContactsScreen> {
               ],
               SliverToBoxAdapter(child: SizedBox(height: navBarClearance(context) + 8)),
             ],
+          ),
+        ),
+        // Over the list, so a pull past the top leaves it put.
+        ValueListenableBuilder(
+          valueListenable: _selectionChanged,
+          builder: (context, _, _) => ShiftingTitle(
+            collapse: _collapse,
+            text: selecting ? _selectionTitle(context) : context.l10n.navContacts,
+            // Keyed on the mode only, so the count updates in place.
+            switchKey: ValueKey(selecting),
+            hidden: selecting,
           ),
         ),
         if (_sections.length > 1)
@@ -422,6 +436,7 @@ class _Header extends StatelessWidget {
     required this.onToggleSelectAll,
     required this.onCancel,
     required this.menuKey,
+    required this.searchKey,
     required this.onMenu,
   });
 
@@ -430,6 +445,7 @@ class _Header extends StatelessWidget {
   final VoidCallback onToggleSelectAll;
   final VoidCallback onCancel;
   final GlobalKey menuKey;
+  final GlobalKey searchKey;
   final VoidCallback onMenu;
 
   static const double _button = 48;
@@ -483,10 +499,18 @@ class _Header extends StatelessWidget {
                     left: lerpDouble(searchLeft, menuLeft, sel),
                     child: IgnorePointer(
                       ignoring: selecting,
-                      child: CallGlass(
-                        child: Opacity(
-                          opacity: (1 - sel * 1.5).clamp(0.0, 1.0),
-                          child: _icon(context, Icons.search_rounded, context.l10n.search, () => openSearch(context)),
+                      child: SearchMorphSource(
+                        key: searchKey,
+                        child: CallGlass(
+                          child: Opacity(
+                            opacity: (1 - sel * 1.5).clamp(0.0, 1.0),
+                            child: _icon(
+                              context,
+                              Icons.search_rounded,
+                              context.l10n.search,
+                              () => openSearch(context, searchKey: searchKey),
+                            ),
+                          ),
                         ),
                       ),
                     ),

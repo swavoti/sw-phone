@@ -246,6 +246,9 @@ export function createSlabScene(
         const g = c.getContext("2d")!;
         g.scale(dpr, dpr);
         g.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+        // In the word's own direction (so Arabic's full stop lands on the left), but always from the left edge.
+        g.direction = cs.direction as CanvasDirection;
+        g.textAlign = "left";
         g.fillStyle = cs.color;
         const spacing = parseFloat(cs.letterSpacing) || 0;
         const text = seg.textContent ?? "";

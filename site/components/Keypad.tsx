@@ -4,7 +4,7 @@ import { useState } from "react";
 import { BackspaceIcon, PhoneIcon } from "@phosphor-icons/react";
 import { PLAY_URL, RELEASED } from "@/app/links";
 import { type Fx, setFx, useFx } from "@/lib/fx";
-import { CYRILLIC, t9Match } from "@/lib/t9";
+import { t9Match } from "@/lib/t9";
 
 // The made-up people from the app's store screenshots (Ofcom and NANP numbers reserved for fiction).
 const PEOPLE = [
@@ -36,14 +36,15 @@ type Level = { label: string; text: string };
 type KeypadText = { hint: string; none: string; delete: string; joinBeta: string; play: string };
 
 /** The app's keypad, working: the keys type, and T9 finds people by the letters on them. */
-export function Keypad({ t, cyrillic = false }: { t: KeypadText; cyrillic?: boolean }) {
+export function Keypad({ t, script }: { t: KeypadText; script?: Record<string, string> }) {
   const [digits, setDigits] = useState("");
   const found = PEOPLE.map((p) => ({ ...p, hit: t9Match(p.name, digits) })).filter(
     (p) => !digits || p.hit || p.number.replace(/\s/g, "").includes(digits),
   );
 
   return (
-    <div className="mx-auto w-full max-w-[400px]">
+    // A phone keypad reads left to right in every language.
+    <div dir="ltr" className="mx-auto w-full max-w-[400px]">
       <p aria-live="polite" className="tabular flex h-16 items-center justify-center text-[34px] font-medium tracking-[-0.02em]">
         {digits || <span className="text-[17px] font-normal tracking-normal text-ink-3">{t.hint}</span>}
       </p>
@@ -76,12 +77,12 @@ export function Keypad({ t, cyrillic = false }: { t: KeypadText; cyrillic?: bool
       <div className="glass relative -mt-24 rounded-[var(--radius-pill)] p-3.5">
         <div className="grid grid-cols-3 gap-2.5">
           {KEYS.map(([d, latin]) => {
-            // Russian keys carry the Cyrillic letters too, as in the app (and AOSP's dialer).
-            const letters = cyrillic && CYRILLIC[d] ? `${latin} ${CYRILLIC[d]}` : latin;
+            // Russian and Arabic keys carry their own letters too, as in the app (and AOSP's dialer).
+            const letters = script?.[d] ? `${latin} ${script[d]}` : latin;
             return (
               <button key={d} type="button" onClick={() => setDigits((v) => (v + d).slice(0, 12))} className="key press" aria-label={letters ? `${d}, ${letters}` : d}>
                 <span className="text-[26px] leading-none font-medium">{d}</span>
-                <span className={`mt-1 h-3 leading-none whitespace-nowrap text-ink-2 ${cyrillic ? "text-[9.5px] tracking-[0.04em]" : "text-[10.5px] tracking-[0.12em]"}`}>{letters}</span>
+                <span className={`mt-1 h-3 leading-none whitespace-nowrap text-ink-2 ${script ? "text-[9.5px] tracking-[0.04em]" : "text-[10.5px] tracking-[0.12em]"}`}>{letters}</span>
               </button>
             );
           })}
@@ -109,7 +110,7 @@ export function EffectsPicker({ t }: { t: { label: string } & Record<Fx, Level> 
   return (
     <div>
       <div role="group" aria-label={t.label} className="glass relative inline-grid grid-cols-3 rounded-full p-1.5">
-        <span aria-hidden className="seg-thumb absolute inset-y-1.5 left-1.5 w-[calc((100%-12px)/3)] rounded-full bg-pill-active" style={{ "--i": i } as React.CSSProperties} />
+        <span aria-hidden className="seg-thumb absolute inset-y-1.5 start-1.5 w-[calc((100%-12px)/3)] rounded-full bg-pill-active" style={{ "--i": i } as React.CSSProperties} />
         {LEVELS.map((l) => (
           <button
             key={l}

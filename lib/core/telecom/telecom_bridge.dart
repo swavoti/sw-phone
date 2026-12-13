@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/recents/call_log.dart' show numberHome;
 import 'call_info.dart';
 
 /// Dart side of `CallBridge.kt`. Keep channel and method names in sync.
@@ -74,13 +75,22 @@ class TelecomBridge {
   Future<Uint8List?> takePhoto() => _methods.invokeMethod<Uint8List>('takePhoto');
 
   // Contact extras (ContactExtras.kt)
-  /// WhatsApp / WhatsApp Business chat rows for a contact: label, dataId, mimeType, icon (PNG bytes).
+  /// WhatsApp / WhatsApp Business / Telegram chat rows for a contact: label, dataId, mimeType, icon (PNG bytes).
   Future<List<Map<Object?, Object?>>> getMessagingApps(String contactId) async =>
       await _methods.invokeListMethod<Map<Object?, Object?>>('getMessagingApps', {'contactId': contactId}) ?? const [];
 
   /// The contact's video-call rows, one per app (WhatsApp, Telegram, Meet...): label, dataId, mimeType.
   Future<List<Map<Object?, Object?>>> getVideoApps(String contactId) async =>
       await _methods.invokeListMethod<Map<Object?, Object?>>('getVideoApps', {'contactId': contactId}) ?? const [];
+
+  /// The installed chat apps (WhatsApp, WhatsApp Business, Telegram) that can open a chat with a typed
+  /// [number]: label, pkg, icon (PNG bytes). Empty when the number can't be placed internationally.
+  Future<List<Map<Object?, Object?>>> getChatAppsForNumber(String number) async =>
+      await _methods.invokeListMethod<Map<Object?, Object?>>('getChatAppsForNumber', {'number': number}) ?? const [];
+
+  /// Opens app [pkg]'s chat with [number] by its own link. False when nothing opened.
+  Future<bool> openChatByNumber(String number, String pkg) async =>
+      await _methods.invokeMethod<bool>('openChatByNumber', {'number': number, 'pkg': pkg}) ?? false;
 
   /// Opens [contactId]'s [mimeType] app row (read again natively; [dataId] is the page's copy, null
   /// for a WhatsApp chat by number). False when nothing opened.
@@ -186,9 +196,22 @@ class TelecomBridge {
     ];
   }
 
+  /// Loads [numberHome], the SIM country [numberKey] matches numbers in.
+  Future<void> loadNumberHome() async {
+    try {
+      final home = await _methods.invokeMapMethod<String, String>('numberHome');
+      if (home case {'code': final code, 'trunk': final trunk}) numberHome = (code: code, trunk: trunk);
+    } on PlatformException catch (e) {
+      debugPrint('numberHome: $e');
+    }
+  }
+
   /// The keypad's number grouped as it's typed ("0333 333"); digits and a leading + only.
   Future<String> formatAsYouType(String number) async =>
       await _methods.invokeMethod<String>('formatAsYouType', {'number': number}) ?? number;
+
+  /// The clipboard's text the first time this copy is seen, else null (`CallBridge.newClipboardText`).
+  Future<String?> newClipboardText() => _methods.invokeMethod<String>('newClipboardText');
 
   Future<void> setRingtone(String contactId, String? uri) =>
       _methods.invokeMethod('setRingtone', {'contactId': contactId, 'uri': uri});
@@ -247,7 +270,7 @@ class TelecomBridge {
   });
 
   /// Settings › Incoming call reminders and Answer/End calls (`CallPrefs.kt`, read by the call service):
-  /// `incomingStyle`, `vibrateAnswerEnd`, `speakerDefault`, `autoAnswer`, `autoAnswerDelay`.
+  /// `incomingStyle`, `answerInBanner`, `vibrateAnswerEnd`, `speakerDefault`, `autoAnswer`, `autoAnswerDelay`.
   /// Settings › Language: `system` or a language tag (`AppLanguage.kt`).
   /// SHA-256 (lowercase hex) of every certificate in this copy's signing history (`official_build.dart`).
   Future<List<String>?> signingCertHashes() => _methods.invokeListMethod<String>('signingCertHashes');
@@ -314,9 +337,17 @@ class TelecomBridge {
       await _callLog.invokeListMethod<Map<Object?, Object?>>('getCallLog') ?? const [];
 
   /// Every contact, sorted by name: `[id, displayName, first, middle, last, starred,
-  /// [[number, label, customLabel, isPrimary]], ["type|name"]]` (`ContactsSource.kt`).
+  /// [[number, label, customLabel, isPrimary]], ["type|name"], photoId, lastUpdated]` (`ContactsSource.kt`).
   Future<List<List<Object?>>> getContacts() async =>
       await _data.invokeListMethod<List<Object?>>('getContacts') ?? const [];
+
+  /// The saved contacts Android matches to [number] (as Telecom names a caller), as [getContacts] rows.
+  Future<List<List<Object?>>> lookupContacts(String number) async =>
+      await _data.invokeListMethod<List<Object?>>('lookupContacts', {'number': number}) ?? const [];
+
+  /// Contacts' thumbnails by photo row (`PHOTO_ID`), read at once (`ContactsSource.photos`).
+  Future<Map<int, Uint8List>> getPhotos(List<int> photoIds) async =>
+      await _methods.invokeMapMethod<int, Uint8List>('getPhotos', {'ids': photoIds}) ?? const {};
 
   Future<void> deleteCalls(List<int> ids) => _methods.invokeMethod('deleteCalls', {'ids': ids});
 

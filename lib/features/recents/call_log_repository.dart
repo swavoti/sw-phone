@@ -44,6 +44,10 @@ class CallLogRepository {
   /// cold boot) answers, as AOSP Dialer's AnnotatedCallLog does. In the cache folder: never backed up.
   Future<File> _cacheFile() async => File('${(await getApplicationCacheDirectory()).path}/call_log.json');
 
+  /// Before the first frame, so a cold start opens on a full Recents rather than filling it a few
+  /// frames later. Capped: a slow disk never holds the launch screen up.
+  Future<void> preloadCached() => _showCached().timeout(const Duration(milliseconds: 150), onTimeout: () {});
+
   Future<void> _showCached() async {
     final revision = _revision;
     try {
@@ -73,7 +77,14 @@ class CallLogRepository {
   final _pendingDeletes = <int>{};
   int _revision = 0;
 
-  Future<void> _load() async {
+  Future<void>? _reading;
+
+  /// Done once the read in flight (if any) is, failed or not: the contacts read waits for it.
+  Future<void> get settled => _reading?.catchError((Object _) {}) ?? Future<void>.value();
+
+  Future<void> _load() => _reading = _read();
+
+  Future<void> _read() async {
     final diagnosticTimer = Stopwatch()..start();
     LagDiagnostics.instance.action(DiagnosticAction.callLogLoad);
     final revision = ++_revision;

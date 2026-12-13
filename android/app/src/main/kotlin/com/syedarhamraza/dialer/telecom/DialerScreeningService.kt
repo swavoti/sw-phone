@@ -18,6 +18,7 @@ import android.telecom.TelecomManager
 class DialerScreeningService : CallScreeningService() {
 
     override fun onScreenCall(details: Call.Details) {
+        NumberKey.attach(this)
         val incoming = details.callDirection == Call.Details.DIRECTION_INCOMING
         val number = details.handle?.schemeSpecificPart.orEmpty()
         // A failed contacts lookup lets the call through: without an answer Telecom holds the
@@ -38,6 +39,9 @@ class DialerScreeningService : CallScreeningService() {
             CallLogSource.rememberBlocked(this, number)
         }
         respondToCall(details, response.build())
+        CallOpenTrace.screened = android.os.SystemClock.uptimeMillis()
+        // Telecom rings right after this: start on the caller's photo for the ringing notification.
+        if (incoming && !block) CallNotifications.prefetchPhoto(this, number)
         // Telecom rings once screening answers; a VIP's ringer goes up before that.
         if (incoming && !block) runCatching { VipRing.onIncoming(this, number) }
         // Telecom writes the log entry just after; fix it then too (also done on every read).
@@ -88,8 +92,8 @@ object BlockingPrefs {
 }
 
 object BlockRules {
-    /** The last 10 digits, as Dart's `numberKey`: "0300 1234567" and "+92 300 1234567" match. */
-    fun numberKey(number: String): String = number.filter { it.isDigit() }.takeLast(10)
+    /** As Dart's `numberKey`: "0300 1234567" and "+92 300 1234567" match ([NumberKey]). */
+    fun numberKey(number: String): String = NumberKey.of(number)
 
     /** Digits with a leading + kept, the form prefixes are typed and compared in. */
     fun prefixForm(number: String): String {

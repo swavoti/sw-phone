@@ -41,6 +41,12 @@ class CallActionReceiver : BroadcastReceiver() {
             }
             return
         }
+        if (intent.action == ACTION_OPEN) {
+            // vivo's island sends a broadcast straight away on the lock screen but makes an activity
+            // intent wait for an unlock, so the island opens the call screen from here, as vivo's own.
+            InCallActivity.start(context)
+            return
+        }
         when (intent.action) {
             // vivo's island card, or the banner while unlocked: the call carries on in the
             // ongoing notification, no call screen.
@@ -62,6 +68,7 @@ class CallActionReceiver : BroadcastReceiver() {
         const val ACTION_HANG_UP = "com.syedarhamraza.dialer.HANG_UP"
         const val ACTION_ANSWER_IN_ISLAND = "com.syedarhamraza.dialer.ANSWER_IN_ISLAND"
         const val ACTION_SPEAKER = "com.syedarhamraza.dialer.SPEAKER"
+        const val ACTION_OPEN = "com.syedarhamraza.dialer.OPEN_CALL"
         const val ACTION_MISSED_DISMISSED = "com.syedarhamraza.dialer.MISSED_DISMISSED"
         const val EXTRA_CALL_ID = "call_id"
         private const val TAG = "CallActionReceiver"

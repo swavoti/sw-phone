@@ -8,6 +8,7 @@ const nextConfig = {
   images: { unoptimized: true },
   trailingSlash: true,
   outputFileTracingRoot: import.meta.dirname,
+  experimental: { agentUpgrade: "security" },
 };
 
 export default nextConfig;

@@ -24,7 +24,7 @@ export function Toc({ sections, label = "On this page", className = "" }: { sect
             <a
               href={`#${s.id}`}
               aria-current={active === s.id ? "true" : undefined}
-              className="block border-l border-white/10 py-2.5 pl-5 text-[16px] leading-snug text-ink-2 transition-[color,border-color,padding] duration-500 ease-settle hover:text-ink aria-[current]:border-white aria-[current]:pl-6 aria-[current]:text-ink"
+              className="block border-s border-white/10 py-2.5 ps-5 text-[16px] leading-snug text-ink-2 transition-[color,border-color,padding] duration-500 ease-settle hover:text-ink aria-[current]:border-white aria-[current]:ps-6 aria-[current]:text-ink"
             >
               {s.title}
             </a>

@@ -4,41 +4,35 @@ import 'package:flutter/material.dart';
 import '../core/contacts/contacts_repository.dart';
 import '../core/prefs/dialer_prefs.dart';
 
-/// The contact's photo, or Samsung's soft gradient circle with up to two initials
-/// ("Aamir Zaman" → "AZ"). Unsaved numbers and hidden callers get a person icon.
+/// The contact's photo, or ColorOS 17's solid colour circle with the name's first letter
+/// ("Aamir Zaman" → "A"). Unsaved numbers and hidden callers get ColorOS's grey silhouette.
 class LetterAvatar extends StatelessWidget {
-  const LetterAvatar({super.key, required this.name, this.size = 42, this.photo});
+  const LetterAvatar({super.key, required this.name, this.size = defaultSize, this.photo});
+
+  /// The lists' avatar size; rows without an avatar keep a column this wide so labels line up.
+  static const defaultSize = 42.0;
 
   final String name;
   final Uint8List? photo;
   final double size;
 
-  /// Samsung-like pastel tones (each avatar is a light-to-base gradient of one).
+  /// ColorOS 17's contact colours, sampled from its Phone app.
   static const palette = [
-    Color(0xFF8E8CF0), // periwinkle
-    Color(0xFFC5D86D), // lime
-    Color(0xFF6CC7F0), // sky
-    Color(0xFF6EDBA8), // mint
-    Color(0xFFE779B4), // pink
-    Color(0xFFF7A14E), // orange
-    Color(0xFF66C2B0), // teal
-    Color(0xFFB98AF0), // lavender
+    Color(0xFFD6634B), // red-orange
+    Color(0xFFA361CA), // purple
+    Color(0xFF0492D8), // blue
+    Color(0xFF7C72D1), // indigo
+    Color(0xFFE09404), // amber
+    Color(0xFF01A7C5), // teal
   ];
 
   /// Stable colour for a name, shared with favourite tiles.
   static Color colorFor(String name) => palette[name.trim().toLowerCase().hashCode.abs() % palette.length];
 
-  /// Up to two initials: the first letter of each of the first two words (symbols skipped).
-  static String initials(String name) {
-    final letters = [
-      for (final w in name.trim().split(_space))
-        if (_letter.firstMatch(w) case final m?) m[0]!.toUpperCase(),
-    ];
-    return letters.take(2).join();
-  }
+  /// The name's first letter (symbols and digits skipped), as ColorOS shows it.
+  static String initials(String name) => _letter.firstMatch(name)?[0]!.toUpperCase() ?? '';
 
   static final _letter = RegExp(r'\p{L}', unicode: true);
-  static final _space = RegExp(r'\s+');
 
   @override
   Widget build(BuildContext context) {
@@ -57,37 +51,41 @@ class LetterAvatar extends StatelessWidget {
       );
     }
     final text = initials(name);
-    if (text.isEmpty) {
-      return Container(
-        width: size,
-        height: size,
-        decoration: const BoxDecoration(color: Color(0xFF2C2C2E), shape: BoxShape.circle),
-        child: Icon(Icons.person_rounded, size: size * 0.6, color: const Color(0xFF9E9EA4)),
-      );
-    }
-    final color = colorFor(name);
+    if (text.isEmpty) return CustomPaint(size: Size.square(size), painter: const _Silhouette());
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color.lerp(color, Colors.white, 0.25)!, color],
-        ),
-      ),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: colorFor(name)),
       child: Text(
         text,
-        style: TextStyle(
-          fontSize: size * (text.length > 1 ? 0.36 : 0.44),
-          fontWeight: FontWeight.w400,
-          color: Colors.white,
-        ),
+        style: TextStyle(fontSize: size * 0.44, fontWeight: FontWeight.w400, color: Colors.white),
       ),
     );
   }
+}
+
+/// ColorOS's avatar for a number with no name: a light head, and shoulders that are the top of
+/// a big circle cut off by a ring of grey just inside the edge (measured from ColorOS 17).
+class _Silhouette extends CustomPainter {
+  const _Silhouette();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final d = size.width, centre = Offset(d / 2, d / 2);
+    final light = Paint()..color = const Color(0xFFF4F4F4);
+    canvas
+      ..drawOval(Offset.zero & size, Paint()..color = const Color(0xFF909090))
+      ..drawCircle(Offset(d / 2, d * .41), d * .15, light)
+      // Clipped on the canvas, not with a clip widget: no layer per row while lists scroll.
+      ..save()
+      ..clipPath(Path()..addOval(Rect.fromCircle(center: centre, radius: d * .4475)))
+      ..drawCircle(Offset(d / 2, d * 1.042), d * .392, light)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_Silhouette oldDelegate) => false;
 }
 
 /// A saved contact's [LetterAvatar]: initials until the photo loads, which happens the first

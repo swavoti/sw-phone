@@ -84,6 +84,8 @@ class Tips {
           // Not consumed: it stays owned, and the next start() tries again.
           if (consumed.responseCode != BillingResponse.ok) continue;
           await DialerPrefs.instance.setTipPending(false);
+          // Restored too: a tip paid later (pending at the time) still counts.
+          await DialerPrefs.instance.setTipped();
           if (purchase.status == PurchaseStatus.purchased) results.add(TipResult.thanks);
         case PurchaseStatus.error:
           results.add(TipResult.failed);

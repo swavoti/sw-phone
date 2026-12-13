@@ -62,8 +62,12 @@ object RecorderSettings {
 
     fun setKeepWirelessDebugging(context: Context, value: Boolean) = prefs(context).edit().putBoolean(KEEP_WIRELESS, value).apply()
 
-    /** Setup's Keep recording away from Wi-Fi: USB debugging stays on so the helper outlives Wi-Fi. Off by default. */
-    fun keepRecordingOffWifi(context: Context) = prefs(context).getBoolean(OFF_WIFI, false)
+    /**
+     * Setup's Keep recording away from Wi-Fi: USB debugging stays on so the helper outlives Wi-Fi.
+     * Off by default, except where One Recorder can't start the helper again by itself (no grant).
+     */
+    fun keepRecordingOffWifi(context: Context) =
+        prefs(context).getBoolean(OFF_WIFI, !com.syedarhamraza.recorder.shell.ShellHelper.canRestart(context))
 
     fun setKeepRecordingOffWifi(context: Context, on: Boolean) = prefs(context).edit().putBoolean(OFF_WIFI, on).apply()
 

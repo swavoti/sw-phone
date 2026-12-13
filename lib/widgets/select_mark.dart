@@ -74,7 +74,7 @@ class SelectMark extends StatelessWidget {
                   scale: .4 + .6 * f,
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: OneUITheme.dialGreen.withValues(alpha: f),
+                      color: context.palette.accent.withValues(alpha: f),
                       shape: const SquircleBorder(borderRadius: _radius),
                     ),
                     child: Icon(Icons.check_rounded, size: 18, color: Colors.white.withValues(alpha: f)),

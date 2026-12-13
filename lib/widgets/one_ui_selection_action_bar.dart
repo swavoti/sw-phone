@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../theme/one_ui_theme.dart';
@@ -87,10 +88,9 @@ class OneUISelectionActionBar extends StatelessWidget {
           // 2. Delete
           _buildActionItem(
             context,
-            icon: Icons.delete_outline_rounded,
+            icon: CupertinoIcons.trash,
             label: context.l10n.delete,
             isEnabled: hasSelection,
-            color: hasSelection ? OneUITheme.accentRed : null,
             onTap: onDelete,
           ),
 

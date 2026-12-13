@@ -40,10 +40,10 @@ def thin_handset(cx, cy, size, fill, w, rotate=0, extra=""):
 W = 28
 
 # vivo Origin Island images (CallNotifications.kt): 72 dp at 3x. The balls are the call screen's
-# solidBody + solidGlow (call_controls.dart); the glyphs are the Glossy launcher's slim handset, flat.
+# Answer and Decline balls (SwipeUpButton); the glyphs are its handset (CallGlyph).
 ISL = 216
 GS = ISL * .46 / (0.59 * T)  # island glyph : launcher glyph
-ANSWER, END = "#2FAE52", "#D2463A"
+ANSWER, END = "#2FAE52", "#D2352B"  # answerGreen, endRed (call_controls.dart)
 VOLUME = "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"
 
 
@@ -52,16 +52,47 @@ def mix(a, b, t):
     return "#" + "".join(f"{round(x + (y - x) * t):02X}" for x, y in zip(ca, cb))
 
 
+# The Play icon's and Call button's handset (thinned evenly, the blur rounding the pads), with One
+# Recorder's top-to-bottom gloss and drop shadow, which vivo's Dark icon style tints green.
+THIN = ('<filter id="thinw" x="-20%" y="-20%" width="140%" height="140%">'
+        '<feMorphology in="SourceAlpha" operator="erode" radius="13" result="e"/>'
+        '<feGaussianBlur in="e" stdDeviation="10" result="b"/>'
+        '<feComponentTransfer in="b" result="m"><feFuncA type="linear" slope="12" intercept="-5.5"/></feComponentTransfer>'
+        '<feComposite in="SourceGraphic" in2="m" operator="in"/></filter>')
+
+
+def call_glyph(cx, cy, size, fill, rotate=0):
+    """CallGlyph's handset (assets/icons/handset.png): Glossy's thinned handset, [size] across."""
+    hs = 0.62 * T
+    x0 = O + (T - hs) / 2
+    return (f'<g transform="rotate({rotate} {cx} {cy})"><svg x="{cx - size / 2:.2f}" y="{cy - size / 2:.2f}" '
+            f'width="{size:.2f}" height="{size:.2f}" viewBox="{x0:.1f} {x0:.1f} {hs:.1f} {hs:.1f}"><defs>{THIN}</defs>'
+            f'<g filter="url(#thinw)">' + handset(O + T / 2, O + T / 2, hs, fill, W) + '</g></svg></g>')
+
+
+def tint(color):
+    """_RaisedBodyPainter._tint: fully saturated, 24% lighter."""
+    import colorsys
+    h, l, _ = colorsys.rgb_to_hls(*(int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    return "#" + "".join(f"{round(c * 255):02X}" for c in colorsys.hls_to_rgb(h, min(l + .24, 1), 1))
+
+
 def ball(color, rotate):
-    """IncomingControls' ball (solidBody + solidGlow, no drop glow) with a flat white handset."""
+    """SwipeUpButton's ball at its 72 dp (raisedBody in call_controls.dart, no drop glow) with its
+    white handset, .468 of the ball across (.52 of it, at CallGlyph's .9)."""
     r = ISL / 2
-    return (f'<defs><linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{mix(color, "#000000", .1)}"/>'
-            f'<stop offset=".55" stop-color="{color}"/><stop offset="1" stop-color="{mix(color, "#FFFFFF", .14)}"/></linearGradient>'
-            '<linearGradient id="lit" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/>'
-            '<stop offset="1" stop-color="#FFFFFF" stop-opacity=".24"/></linearGradient></defs>'
-            f'<circle cx="{r}" cy="{r}" r="{r}" fill="url(#body)"/><circle cx="{r}" cy="{r}" r="{r}" fill="url(#lit)"/>'
-            f'<circle cx="{r}" cy="{r}" r="{r - 1.2}" fill="none" stroke="#FFFFFF" stroke-opacity=".18" stroke-width="2.4"/>'
-            + thin_handset(r, r, ISL * .46, "#FFFFFF", W * GS, rotate))
+    edge = "".join(f'<circle cx="{r}" cy="{r}" r="{r}" fill="none" stroke="url(#under)" stroke-width="{ISL * .06 * i:.2f}"/>'
+                   for i in range(1, 7))  # six strokes, each reaching further in: a soft glow up from the bottom edge
+    return (f'<defs><clipPath id="c"><circle cx="{r}" cy="{r}" r="{r}"/></clipPath>'
+            f'<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset=".25" stop-color="{mix(color, "#000000", .04)}"/>'
+            f'<stop offset=".6" stop-color="{color}"/></linearGradient>'
+            f'<linearGradient id="under" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{tint(color)}" stop-opacity="0"/>'
+            f'<stop offset=".5" stop-color="{tint(color)}" stop-opacity="0"/><stop offset="1" stop-color="{tint(color)}" stop-opacity=".11"/></linearGradient>'
+            '<linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFFFF" stop-opacity=".3"/>'
+            '<stop offset=".35" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient></defs>'
+            f'<circle cx="{r}" cy="{r}" r="{r}" fill="url(#body)"/>'
+            f'<g clip-path="url(#c)">{edge}<circle cx="{r}" cy="{r}" r="{r}" fill="none" stroke="url(#top)" stroke-width="{2.4 * ISL / 72:.1f}"/></g>'
+            + call_glyph(r, r, ISL * .468, "#FFFFFF", rotate))
 
 
 def speaker(fill, glyph):
@@ -76,7 +107,7 @@ ISLAND = {
     "island_answer": ball(ANSWER, 0),
     "island_decline": ball(END, 135),  # the handset hung up
     # the collapsed island's glyph (also the ongoing call's small icon)
-    "island_phone": thin_handset(ISL / 2, ISL / 2, ISL * .75, ANSWER, W * ISL / (0.59 * T)),  # the old Icon's 18 of 24
+    "island_phone": call_glyph(ISL / 2, ISL / 2, ISL * .75, ANSWER),  # the call screen's handset, the old Icon's 18 of 24
     # LetterAvatar's no-photo person
     "island_caller": (f'<circle cx="{ISL / 2}" cy="{ISL / 2}" r="{ISL / 2}" fill="#2C2C2E"/>'
                       f'<g fill="#9E9EA4" transform="translate({ISL / 2 - 280 * cpk:.2f} {ISL / 2 - 282 * cpk:.2f}) scale({cpk:.4f})">'
@@ -118,13 +149,6 @@ def tile_grad(top, bottom):
 
 
 GLOSSY_PHONE_BG = tile_grad("#14DD5E", "#00C23A")
-# The Play icon's and Call button's handset (thinned evenly, the blur rounding the pads), with One
-# Recorder's top-to-bottom gloss and drop shadow, which vivo's Dark icon style tints green.
-THIN = ('<filter id="thinw" x="-20%" y="-20%" width="140%" height="140%">'
-        '<feMorphology in="SourceAlpha" operator="erode" radius="13" result="e"/>'
-        '<feGaussianBlur in="e" stdDeviation="10" result="b"/>'
-        '<feComponentTransfer in="b" result="m"><feFuncA type="linear" slope="12" intercept="-5.5"/></feComponentTransfer>'
-        '<feComposite in="SourceGraphic" in2="m" operator="in"/></filter>')
 hs_ = 0.62 * T
 GLOSSY_PHONE_FG = ('<defs>' + THIN + f'<linearGradient id="hgloss" x1="0" y1="0" x2="0" y2="1">'  # the glyph's own box (its path is scaled)
                    '<stop stop-color="#FFFFFF"/><stop offset=".55" stop-color="#EEFCF4"/>'
@@ -228,10 +252,22 @@ arrow('<circle cx="12" cy="12" r="7.5"/><path d="M6.7 17.3L17.3 6.7"/>', "arrow_
 
 
 # The details page's Add tile: a solid person with a plus, beside the Call and Message glyphs.
-glyph('<g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round">'
+# The person is centred (it lines up with the glyphs above and below it); the plus is a badge at its
+# top right, cut clear of the head.
+glyph('<mask id="a"><rect width="24" height="24" fill="#fff"/>'
+      '<path d="M20.5 3.6V8.4M18.1 6H22.9" stroke="#000" stroke-width="4.3" stroke-linecap="round"/></mask>'
+      '<g mask="url(#a)"><g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round" transform="translate(3 0)">'
       '<circle cx="9" cy="7.6" r="4.1"/>'
-      '<path d="M1.8 20.2C1.8 16.3 5 13.8 9 13.8S16.2 16.3 16.2 20.2V21H1.8Z"/></g>'
-      '<path d="M19.6 6V13M16.1 9.5H23.1" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round"/>', "add_contact")
+      '<path d="M1.8 20.2C1.8 16.3 5 13.8 9 13.8S16.2 16.3 16.2 20.2V21H1.8Z"/></g></g>'
+      '<path d="M20.5 3.6V8.4M18.1 6H22.9" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round"/>', "add_contact")
+# The keypad's Add to existing contact: a solid contact card (a person cut out of it, the binder's
+# rings above and below), from the same set as Add and Message.
+glyph('<mask id="c"><rect width="24" height="24" fill="#fff"/>'
+      '<circle cx="12" cy="10" r="2.6"/>'
+      '<path d="M7.4 16.8C7.4 14.6 9.5 13.5 12 13.5S16.6 14.6 16.6 16.8Z"/></mask>'
+      '<g mask="url(#c)" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round">'
+      '<rect x="2" y="5.2" width="20" height="13.6" rx="3.8"/></g>'
+      '<path d="M4.6 2.2H19.4M4.6 21.8H19.4" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>', "add_to_contact")
 
 
 # One Recorder (companion/): Phone's Glossy tile with a glossy sound wave (rounded bars) in

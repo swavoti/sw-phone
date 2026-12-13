@@ -1,1 +1,11 @@
 com.syedarhamraza.onedialer:mipmap/ic_launcher = 0x7f0d0108
+com.syedarhamraza.onedialer:drawable/ic_stat_call = 0x7f080180
+com.syedarhamraza.onedialer:drawable/ic_stat_call_held = 0x7f080181
+com.syedarhamraza.onedialer:drawable/ic_stat_missed_call = 0x7f080182
+com.syedarhamraza.onedialer:drawable/ic_stat_speaker = 0x7f080183
+com.syedarhamraza.onedialer:drawable/island_answer = 0x7f080184
+com.syedarhamraza.onedialer:drawable/island_caller = 0x7f080185
+com.syedarhamraza.onedialer:drawable/island_decline = 0x7f080186
+com.syedarhamraza.onedialer:drawable/island_phone = 0x7f080187
+com.syedarhamraza.onedialer:drawable/island_speaker = 0x7f080188
+com.syedarhamraza.onedialer:drawable/island_speaker_on = 0x7f080189

@@ -16,6 +16,8 @@ class BothSidesTest {
         assertEquals(ShellMain.Request.QUIT, ShellMain.parse("$token quit", token))
         assertEquals(ShellMain.Request.HIDE, ShellMain.parse("$token hide", token))
         assertEquals(ShellMain.Request.SHOW, ShellMain.parse("$token show", token))
+        assertEquals(ShellMain.Request.USB_ON, ShellMain.parse("$token usb", token))
+        assertEquals(ShellMain.Request.USB_OFF, ShellMain.parse("$token nousb", token))
         assertEquals(ShellMain.Request.INSTALL, ShellMain.parse("$token install 17247484", token))
         assertEquals(17_247_484L, ShellMain.size("$token install 17247484"))
     }

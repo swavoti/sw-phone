@@ -177,7 +177,7 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
           child: AnimatedOpacity(
             opacity: _asking ? .45 : 1,
             duration: const Duration(milliseconds: 200),
-            child: const Icon(Icons.fingerprint_rounded, size: 46, color: OneUITheme.callGreen),
+            child: Icon(Icons.fingerprint_rounded, size: 46, color: context.palette.green),
           ),
         ),
       ),
@@ -210,12 +210,12 @@ class _Halo extends StatelessWidget {
         child: Opacity(opacity: .35 - .25 * t, child: child),
       );
     },
-    child: const DecoratedBox(
+    child: DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [OneUITheme.callGreen, Color(0x0000C216)], stops: [.35, 1]),
+        gradient: RadialGradient(colors: [context.palette.green, context.palette.green.withValues(alpha: 0)], stops: const [.35, 1]),
       ),
-      child: SizedBox.expand(),
+      child: const SizedBox.expand(),
     ),
   );
 }

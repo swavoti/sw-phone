@@ -135,7 +135,7 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver {
                       2 => Icons.call_made_rounded,
                       3 || 5 => Icons.call_missed_rounded,
                       _ => Icons.call_received_rounded,
-                    }, color: call.type == 3 || call.type == 5 ? OneUITheme.accentRed : context.palette.textSecondary),
+                    }, color: call.type == 3 || call.type == 5 ? context.palette.error : context.palette.textSecondary),
                     title: _nameFor(call.number),
                     subtitle: switch (call.type) {
                       2 => l10n.callTypeOutgoing,

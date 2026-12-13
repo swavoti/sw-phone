@@ -190,13 +190,19 @@ object CallLogSource {
         )
     }
 
-    /** Marks missed calls as seen, like opening Recents does in Samsung's dialer. */
-    fun markMissedRead(context: Context) {
+    /** The log's newest row and row count: what a call being logged or deleted changes. */
+    fun shape(context: Context): Pair<Long, Int> =
+        context.contentResolver.query(readUri, arrayOf(Calls._ID), null, null, "${Calls._ID} DESC")?.use { c ->
+            (if (c.moveToFirst()) c.getLong(0) else 0L) to c.count
+        } ?: (0L to 0)
+
+    /** Marks missed calls as seen, like opening Recents does in Samsung's dialer; how many it marked. */
+    fun markMissedRead(context: Context): Int {
         val values = ContentValues().apply {
             put(Calls.NEW, 0)
             put(Calls.IS_READ, 1)
         }
-        context.contentResolver.update(
+        return context.contentResolver.update(
             Calls.CONTENT_URI, values, "${Calls.TYPE} = ? AND ${Calls.NEW} = 1", arrayOf(Calls.MISSED_TYPE.toString()),
         )
     }

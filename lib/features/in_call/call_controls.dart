@@ -503,7 +503,7 @@ class CallAction extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     final fast = still ? Duration.zero : const Duration(milliseconds: 180);
     final enabled = onPressed != null;
-    final foreground = active ? const Color(0xFF111418) : (enabled ? Colors.white : const Color(0x59FFFFFF));
+    final foreground = active ? const Color(0xE6000000) : (enabled ? Colors.white : const Color(0x4DFFFFFF));
     Widget circle(VoidCallback? onPressed) {
       final body = SizedBox.square(
         key: circleKey,
@@ -564,26 +564,29 @@ class CallAction extends StatelessWidget {
         SizedBox(
           // Room for a two-line label, no more, so the rows sit close as on ColorOS.
           height: 32,
-          child: ExcludeSemantics(
-            child: AnimatedSwitcher(
-              duration: fast,
-              // Labels hang just under the circle, level with End's.
-              layoutBuilder: (current, previous) =>
-                  Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-              child: Text(
-                label,
-                key: ValueKey(label),
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.1,
-                  color: enabled ? const Color(0xC7FFFFFF) : const Color(0x59FFFFFF),
+          // Settings › Button labels off: no words, same layout; Semantics above still says them.
+          child: !DialerPrefs.instance.callButtonLabels.value
+              ? null
+              : ExcludeSemantics(
+                  child: AnimatedSwitcher(
+                    duration: fast,
+                    // Labels hang just under the circle, level with End's.
+                    layoutBuilder: (current, previous) =>
+                        Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+                    child: Text(
+                      label,
+                      key: ValueKey(label),
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.1,
+                        color: enabled ? const Color(0x8AFFFFFF) : const Color(0x4DFFFFFF),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
         ),
       ],
     );
@@ -710,7 +713,8 @@ class _CallNoteSheetState extends State<_CallNoteSheet> {
     _save = Timer(const Duration(milliseconds: 400), _flush);
   }
 
-  static const _ink = Color(0xFF111418);
+  static const _ink = Color(0xE6000000); // ColorOS label primary on white
+  static const _lightError = Color(0xFFDB382C); // ColorOS couiColorError, light
 
   @override
   Widget build(BuildContext context) => Material(color: Colors.transparent, child: widget.light ? _card() : _sheet());
@@ -780,7 +784,7 @@ class _CallNoteSheetState extends State<_CallNoteSheet> {
       Row(
         children: [
           if (widget.initial.isNotEmpty) ...[
-            Expanded(child: _pill(context.l10n.delete, const Color(0x0F000000), OneUITheme.accentRed, _delete)),
+            Expanded(child: _pill(context.l10n.delete, const Color(0x0F000000), _lightError, _delete)),
             const SizedBox(width: 10),
           ],
           Expanded(child: _pill(context.l10n.done, answerGreen, Colors.white, _done)),
@@ -838,7 +842,10 @@ class _DialPadDots extends CustomPainter {
 }
 
 /// End's red, shared by the End pill, Decline and the Answer flight's landing.
-const endRed = Color(0xFFD2352B); // ColorOS 17's own End red.
+const endRed = Color(0xFFDB382C); // ColorOS 17's hang-up red (incall_call_end_button).
+
+/// ColorOS 17's Decline red on the incoming screen (incall_answer_decline).
+const declineRed = Color(0xFFEB3B2F);
 
 /// ColorOS 17's solid call buttons (sampled off a screenshot of its End pill): opaque [color] with
 /// no glass over it, shaped by light along its edge so it reads as a raised cushion. A thick soft
@@ -922,7 +929,7 @@ class _RaisedBodyPainter extends BoxPainter {
 }
 
 /// Answer's green, shared by Answer, the start of the Answer flight and the keypad's call button.
-const answerGreen = Color(0xFF2FAE52);
+const answerGreen = Color(0xFF00BD13); // ColorOS 17's Answer green (incall_answer_accept).
 
 /// ColorOS 17's solid buttons (End, Decline, Answer), lit from below like the frosted ones: a
 /// shade deeper at the top, lighter toward the bottom, a light rim and a soft drop glow in their
@@ -932,7 +939,7 @@ const answerGreen = Color(0xFF2FAE52);
 ShapeDecoration solidBody(
   Color color,
   OutlinedBorder shape, {
-  double glow = .3,
+  double glow = .4, // ColorOS: the button's own hue at 40%
   double blur = 22,
   bool flat = false,
   bool light = false,

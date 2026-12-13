@@ -34,7 +34,12 @@ class RecordingsProvider : ContentProvider() {
     }
 
     // Providers start before anything else in the process: the earliest place for the log and its crash catcher.
-    override fun onCreate() = true.also { context?.let(RecLog::init) }
+    override fun onCreate() = true.also {
+        context?.let {
+            RecLog.init(it)
+            com.syedarhamraza.recorder.shell.ShellHelper.watchDebugging(it)
+        }
+    }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = try {
         answer(method, arg, extras).also { if (method == "start" || method == "stop") RecLog.i("$method -> $it") }

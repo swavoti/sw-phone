@@ -6,14 +6,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRightIcon, CaretDownIcon, GooglePlayLogoIcon, UsersThreeIcon } from "@phosphor-icons/react/dist/ssr";
 import { Footer } from "@/components/Footer";
+import { Rich } from "@/components/Rich";
 import { EffectsPicker, Keypad } from "@/components/Keypad";
+import { LanguageMenu, MobileMenu } from "@/components/HeaderMenu";
 import { Motion } from "@/components/Motion";
 import { PlayButton } from "@/components/PlayButton";
 import { SmoothScroll } from "@/components/SmoothScroll";
 import { Stage } from "@/components/Stage";
 import { WhatsNew } from "@/components/WhatsNew";
 import { GROUP_URL, PLAY_URL, RELEASED, REPO_URL, TESTING_URL } from "@/app/links";
-import { DICTS, type Lang, alternates, fill, href } from "@/i18n";
+import { DICTS, LANGS, type Lang, NAMES, alternates, fill, href } from "@/i18n";
+import { ARABIC, CYRILLIC } from "@/lib/t9";
 
 export function homeMetadata(lang: Lang): Metadata {
   const t = DICTS[lang].meta;
@@ -57,7 +60,7 @@ function Step({ n, label, title, text, note, href, cta, icon }: { n: number; lab
         <a href={href} {...external} className={`press group inline-flex h-14 items-center gap-2.5 rounded-full px-7 text-[16px] font-semibold ${n === 1 ? "lit" : "bg-white/10 transition-colors hover:bg-white/[0.16]"}`}>
           {icon}
           {cta}
-          <ArrowUpRightIcon size={16} weight="bold" className="transition-transform duration-500 ease-settle group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          <ArrowUpRightIcon size={16} weight="bold" className="transition-transform duration-500 ease-settle group-hover:translate-x-0.5 group-hover:-translate-y-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />
         </a>
       </div>
     </li>
@@ -67,6 +70,7 @@ function Step({ n, label, title, text, note, href, cta, icon }: { n: number; lab
 export function Home({ lang }: { lang: Lang }) {
   const t = DICTS[lang];
   const screens = t.screens.map((s, i) => ({ ...s, src: SHOTS[i] }));
+  const languages = LANGS.map((l) => ({ lang: l, name: NAMES[l], href: href(l), current: l === lang }));
   const faq = t.faq.items.filter((f) => !(f.beta && RELEASED)).map((f) => ({ q: f.q, a: !RELEASED && f.aBeta ? f.aBeta : f.a }));
   const apk = (
     <>
@@ -79,12 +83,15 @@ export function Home({ lang }: { lang: Lang }) {
       <SmoothScroll />
 
       <header className={`site-header pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between pt-4 ${pad}`}>
-        <Link href={href(lang)} className="pointer-events-auto flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.02em]">
+        <Link href={href(lang)} className="pointer-events-auto flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[17px] font-semibold tracking-[-0.02em]">
           <Image src="/one-dialer/icon.png" alt="" width={32} height={32} className="rounded-[9px]" priority />
-          One Dialer
+          {/* Under 400 px only the icon, so the language button fits beside the pill. */}
+          <span className="max-[399px]:sr-only">One Dialer</span>
           {!RELEASED && <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[12px] font-semibold text-ink-2 max-sm:hidden">{t.nav.beta}</span>}
         </Link>
-        <nav aria-label={t.nav.label} className="glass pointer-events-auto flex items-center rounded-full p-1.5 text-[15px] text-ink-2">
+        <div className="pointer-events-auto flex items-center gap-2">
+        <LanguageMenu languages={languages} label={t.footer.language} />
+        <nav aria-label={t.nav.label} className="glass flex items-center rounded-full p-1.5 text-[15px] text-ink-2">
           <a href="#whats-new" className="px-4 whitespace-nowrap transition-colors hover:text-ink max-lg:hidden">
             {t.nav.whatsNew}
           </a>
@@ -94,7 +101,7 @@ export function Home({ lang }: { lang: Lang }) {
           <Link href="/privacy/" className="px-4 transition-colors hover:text-ink max-md:hidden">
             {t.nav.privacy}
           </Link>
-          <a href={REPO_URL} {...external} className="px-4 transition-colors hover:text-ink max-md:hidden">
+          <a href={REPO_URL} {...external} className="px-4 transition-colors hover:text-ink max-lg:hidden">
             GitHub
           </a>
           <a
@@ -109,7 +116,19 @@ export function Home({ lang }: { lang: Lang }) {
               t.nav.joinBeta
             )}
           </a>
+          <MobileMenu
+            open={t.nav.menu}
+            close={t.nav.closeMenu}
+            links={[
+              { label: t.nav.whatsNew, href: "#whats-new" },
+              { label: t.nav.recorder, href: href(lang, "/recorder/") },
+              { label: t.nav.privacy, href: "/privacy/" },
+              { label: t.footer.safety, href: href(lang, "/safety/") },
+              { label: "GitHub", href: REPO_URL, external: true },
+            ]}
+          />
         </nav>
+        </div>
       </header>
 
       <main>
@@ -124,7 +143,7 @@ export function Home({ lang }: { lang: Lang }) {
           <ul className="glow-list lg:col-span-7">
             {t.does.items.map((d, i) => (
               <li key={d.title} data-rise className="group grid grid-cols-1 gap-x-8 gap-y-2 border-t border-white/10 py-7 last:border-b sm:grid-cols-[5fr_6fr]">
-                <h3 className="text-[clamp(1.4rem,2.2vw,1.9rem)] leading-tight font-semibold tracking-[-0.03em] transition-transform duration-500 ease-settle group-hover:translate-x-2">
+                <h3 className="text-[clamp(1.4rem,2.2vw,1.9rem)] leading-tight font-semibold tracking-[-0.03em] transition-transform duration-500 ease-settle group-hover:translate-x-2 rtl:group-hover:-translate-x-2">
                   {d.title}
                 </h3>
                 <p className="max-w-[46ch] text-[17px] leading-relaxed text-ink-2">
@@ -159,7 +178,7 @@ export function Home({ lang }: { lang: Lang }) {
             </div>
           </div>
           <div data-rise className="lg:col-span-5">
-            <Keypad t={{ ...t.keypad, joinBeta: t.nav.joinBeta, play: t.play }} cyrillic={lang === "ru"} />
+            <Keypad t={{ ...t.keypad, joinBeta: t.nav.joinBeta, play: t.play }} script={lang === "ru" ? CYRILLIC : lang === "ar" ? ARABIC : undefined} />
           </div>
         </section>
 
@@ -214,12 +233,14 @@ export function Home({ lang }: { lang: Lang }) {
             {faq.map((f) => (
               <details key={f.q} data-rise className="faq group border-t border-white/10 last:border-b">
                 <summary className="flex cursor-pointer list-none items-center gap-4 py-6 [&::-webkit-details-marker]:hidden">
-                  <span className="flex-1 text-[clamp(1.05rem,1.5vw,1.3rem)] leading-snug transition-transform duration-500 ease-settle group-hover:translate-x-2">{f.q}</span>
+                  <span className="flex-1 text-[clamp(1.05rem,1.5vw,1.3rem)] leading-snug transition-transform duration-500 ease-settle group-hover:translate-x-2 rtl:group-hover:-translate-x-2">{f.q}</span>
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/[0.07] text-ink-2 transition-transform duration-500 ease-spring group-open:rotate-180 group-open:text-ink">
                     <CaretDownIcon size={16} weight="bold" />
                   </span>
                 </summary>
-                <p className="max-w-[60ch] pb-7 text-[17px] leading-relaxed text-ink-2">{f.a}</p>
+                <p className="max-w-[60ch] pb-7 text-[17px] leading-relaxed text-ink-2">
+                  <Rich text={f.a} />
+                </p>
               </details>
             ))}
           </div>

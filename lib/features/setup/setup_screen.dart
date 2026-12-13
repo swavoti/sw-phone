@@ -6,8 +6,8 @@ import '../../theme/one_ui_scroll.dart';
 import '../../theme/one_ui_theme.dart';
 import '../../widgets/cos_artwork.dart';
 import '../../widgets/glow_button.dart';
-import '../in_call/call_controls.dart';
 import '../../l10n/l10n.dart';
+import '../../core/ask_permission.dart';
 
 /// Shown while One Dialer isn't the default phone app (first run, or after another app took the
 /// role): without it Android grants no calls, call log or contacts, so there's nothing to skip to.
@@ -28,8 +28,8 @@ class _SetupScreenState extends State<SetupScreen> {
     setState(() => _asking = true);
     await TelecomBridge.instance.requestDefaultDialer();
     // The role grants phone, contacts and call log; notifications still need asking.
-    await Permission.notification.request();
-    await Permission.bluetoothConnect.request(); // names the watch and earbuds in a call's audio menu
+    await Permission.notification.ask();
+    await Permission.bluetoothConnect.ask(); // names the watch and earbuds in a call's audio menu
     if (mounted) setState(() => _asking = false);
     widget.onDone();
   }
@@ -130,7 +130,7 @@ class AppIcon extends StatelessWidget {
         // A green glow on black; on white it would be a halo, so a soft shadow instead.
         boxShadow: context.palette.isLight
             ? [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 24, offset: const Offset(0, 8))]
-            : [BoxShadow(color: answerGreen.withValues(alpha: .35), blurRadius: 40)],
+            : [BoxShadow(color: context.palette.green.withValues(alpha: .35), blurRadius: 40)],
       ),
       child: ClipRSuperellipse(
         borderRadius: BorderRadius.circular(30),

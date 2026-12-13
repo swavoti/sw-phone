@@ -35,7 +35,7 @@ object Diagnostics {
             "Helper running: ${ShellHelper.running(context)}",
             "Start after a reboot (grant): ${ShellHelper.canRestart(context)}",
             "On Wi-Fi: ${ShellHelper.onWifi(context)}, Wireless debugging: ${ShellHelper.wirelessOn(context)}",
-            "Developer options: ${ShellHelper.developerOptionsOn(context)}",
+            "Developer options: ${ShellHelper.developerOptionsOn(context)}, USB debugging: ${ShellHelper.usbOn(context)}",
             "Hide Developer options: ${RecorderSettings.hideDeveloperOptions(context)}" +
                 " (unsupported ${RecorderSettings.hideUnsupported(context)}, keep USB ${RecorderSettings.keepUsbDebugging(context)}," +
                 " keep wireless ${RecorderSettings.keepWirelessDebugging(context)})",
@@ -49,10 +49,13 @@ object Diagnostics {
     /** Blocks (pings the helper, reads its log): call it off the main thread. */
     fun report(context: Context): String {
         if (ShellHelper.running(context)) ShellHelper.fetchHelperLog(context)
-        val helper = RecLog.helperFile(context).takeIf { it.exists() }?.readText()
+        val file = RecLog.helperFile(context).takeIf { it.exists() }
+        val helper = file?.readText()
         return summary(context) +
             "\n\nOne Recorder log:\n" + RecLog.read(context).ifBlank { "(empty)\n" } +
-            "\nHelper log:\n" + (helper?.ifBlank { null } ?: "(not fetched yet)\n")
+            // Fetched only at a start or from a running helper: lines from one that died since are missing.
+            "\nHelper log${file?.let { " (fetched ${RecLog.stamp(it.lastModified())})" }.orEmpty()}:\n" +
+            (helper?.ifBlank { null } ?: "(not fetched yet)\n")
     }
 
     /** The report as a file other apps can open. */

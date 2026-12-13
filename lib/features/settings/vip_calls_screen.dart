@@ -83,10 +83,10 @@ class _VipCallsScreenState extends State<VipCallsScreen> with WidgetsBindingObse
             switchRow(l10n.vipRing, _on, _setOn, subtitle: l10n.vipRingSubtitle),
             if (_on.value && !_ready)
               OneUIGroupItem(
-                leading: const Icon(Icons.warning_amber_rounded, color: OneUITheme.accentRed),
+                leading: Icon(Icons.warning_amber_rounded, color: context.palette.error),
                 title: l10n.vipNeedsAccess,
                 subtitle: l10n.vipNeedsAccessSubtitle,
-                subtitleColor: OneUITheme.accentRed,
+                subtitleColor: context.palette.error,
                 value: l10n.fix,
                 onTap: _fix,
               ),

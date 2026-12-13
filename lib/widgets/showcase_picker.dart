@@ -40,7 +40,7 @@ class ShowcasePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = OneUITheme.accentBlue;
+    final accent = context.palette.accent;
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Column(
@@ -74,7 +74,12 @@ class ShowcasePicker extends StatelessWidget {
                               },
                               child: Column(
                                 children: [
-                                  o.preview,
+                                  // Three phones don't fit side by side at a big Display size: shrink each
+                                  // whole, keeping a gap, rather than squeezing them into each other.
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    child: FittedBox(fit: BoxFit.scaleDown, child: o.preview),
+                                  ),
                                   const SizedBox(height: 16),
                                   // One line, shrunk to fit: a wrapped label would push its phone and radio out of line.
                                   FittedBox(

@@ -8,6 +8,8 @@
     <string name="conference_call">Konferans araması</string>
     <string name="unknown_caller">Bilinmeyen arayan</string>
     <string name="announce_calling">%1$s arıyor</string>
+    <!-- Not shown: this file's language code (en, it, de...), so the call announcement picks a voice that speaks it. -->
+    <string name="tts_language">tr</string>
     <string name="incoming_call">Gelen arama</string>
     <string name="island_incoming">Gelen</string>
     <string name="decline">Reddet</string>

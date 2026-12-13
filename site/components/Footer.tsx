@@ -29,7 +29,7 @@ export function Footer({ recorder = true, lang = "en", page }: { recorder?: bool
           </a>
         </div>
       </div>
-      <p data-wordmark aria-hidden className="text-[clamp(3.6rem,17.5vw,17rem)] leading-[0.9] font-bold tracking-[-0.04em] whitespace-nowrap text-card-hi">
+      <p data-wordmark aria-hidden dir="ltr" className="text-[clamp(3.6rem,17.5vw,17rem)] leading-[0.9] font-bold tracking-[-0.04em] whitespace-nowrap text-card-hi">
         One Dialer
       </p>
       {page && (
@@ -58,6 +58,9 @@ export function Footer({ recorder = true, lang = "en", page }: { recorder?: bool
           )}
           <Link href="/privacy/" className="link">
             {t.privacy}
+          </Link>
+          <Link href={href(lang, "/safety/")} className="link">
+            {t.safety}
           </Link>
           <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="link">
             GitHub

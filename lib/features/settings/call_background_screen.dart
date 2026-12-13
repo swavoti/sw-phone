@@ -292,7 +292,7 @@ class _CallBackgroundScreenState extends State<CallBackgroundScreen> {
                                         .push(MaterialPageRoute<void>(builder: (_) => const BackupScreen())),
                                 child: Text(
                                   l10n.callBackgroundPhotoBackupLink,
-                                  style: TextStyle(fontSize: 13.5, color: OneUITheme.accentBlue),
+                                  style: TextStyle(fontSize: 13.5, color: context.palette.accentText),
                                 ),
                               ),
                             ),

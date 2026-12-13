@@ -2,6 +2,7 @@ package com.syedarhamraza.dialer.telecom
 
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.CommonDataKinds.StructuredName
@@ -29,7 +30,7 @@ object ContactsSource {
 
     fun phoneLabel(type: Int?): String = LABELS[type] ?: "custom"
 
-    private class Row(val id: String, val name: String?, val starred: Boolean) {
+    private class Row(val id: String, val name: String?, val starred: Boolean, val photoId: Long?, val updated: Long) {
         var first: String? = null
         var middle: String? = null
         var last: String? = null
@@ -40,21 +41,41 @@ object ContactsSource {
         val accounts = linkedSetOf<String>()
     }
 
-    /** `[id, displayName, first, middle, last, starred, [[number, label, customLabel, isPrimary]], ["type|name"]]`, by name. */
-    fun query(context: Context): List<List<Any?>> {
+    /** The contacts Android matches to [number], as Telecom names a caller, in [query]'s rows. */
+    fun lookup(context: Context, number: String): List<List<Any?>> {
+        if (number.isBlank()) return emptyList()
+        val ids = context.contentResolver.query(
+            Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+            arrayOf(ContactsContract.PhoneLookup._ID), null, null, null,
+        )?.use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }.orEmpty()
+        return if (ids.isEmpty()) emptyList() else query(context, ids)
+    }
+
+    /**
+     * `[id, displayName, first, middle, last, starred, [[number, label, customLabel, isPrimary]], ["type|name"]]`,
+     * by name; only [ids] when given.
+     */
+    fun query(context: Context, ids: List<Long>? = null): List<List<Any?>> {
         val resolver = context.contentResolver
+        // Numeric ids, so inlined.
+        fun only(column: String) = ids?.let { "$column IN (${it.joinToString()})" }
         val rows = LinkedHashMap<String, Row>()
         // The default directory is the set the system Contacts app (and flutter_contacts) shows.
         val contactsUri = Contacts.CONTENT_URI.buildUpon()
             .appendQueryParameter(ContactsContract.DIRECTORY_PARAM_KEY, ContactsContract.Directory.DEFAULT.toString())
             .build()
         resolver.query(
-            contactsUri, arrayOf(Contacts._ID, Contacts.DISPLAY_NAME_PRIMARY, Contacts.STARRED),
-            null, null, "${Contacts.DISPLAY_NAME_PRIMARY} COLLATE UNICODE ASC",
+            contactsUri,
+            arrayOf(
+                Contacts._ID, Contacts.DISPLAY_NAME_PRIMARY, Contacts.STARRED, Contacts.PHOTO_ID,
+                Contacts.CONTACT_LAST_UPDATED_TIMESTAMP,
+            ),
+            only(Contacts._ID), null, "${Contacts.DISPLAY_NAME_PRIMARY} COLLATE UNICODE ASC",
         )?.use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0).toString()
-                rows[id] = Row(id, c.getString(1), c.getInt(2) != 0)
+                val photo = if (c.isNull(3)) null else c.getLong(3).takeIf { it > 0 }
+                rows[id] = Row(id, c.getString(1), c.getInt(2) != 0, photo, c.getLong(4))
             }
         }
         if (rows.isEmpty()) return emptyList()
@@ -65,7 +86,8 @@ object ContactsSource {
                 Data.CONTACT_ID, Data.MIMETYPE, Phone.NUMBER, Phone.TYPE, Phone.LABEL, Data.IS_PRIMARY,
                 StructuredName.GIVEN_NAME, StructuredName.MIDDLE_NAME, StructuredName.FAMILY_NAME, Data.IS_SUPER_PRIMARY,
             ),
-            "${Data.MIMETYPE} IN (?, ?)", arrayOf(Phone.CONTENT_ITEM_TYPE, StructuredName.CONTENT_ITEM_TYPE),
+            listOfNotNull("${Data.MIMETYPE} IN (?, ?)", only(Data.CONTACT_ID)).joinToString(" AND "),
+            arrayOf(Phone.CONTENT_ITEM_TYPE, StructuredName.CONTENT_ITEM_TYPE),
             null,
         )?.use { c ->
             while (c.moveToNext()) {
@@ -88,7 +110,7 @@ object ContactsSource {
 
         resolver.query(
             RawContacts.CONTENT_URI, arrayOf(RawContacts.CONTACT_ID, RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME),
-            "${RawContacts.DELETED} = 0", null, null,
+            listOfNotNull("${RawContacts.DELETED} = 0", only(RawContacts.CONTACT_ID)).joinToString(" AND "), null, null,
         )?.use { c ->
             while (c.moveToNext()) {
                 val row = rows[c.getLong(0).toString()] ?: continue
@@ -101,8 +123,22 @@ object ContactsSource {
         return rows.values.map {
             // A contact joined from several accounts can have a default in each; the contact-wide one wins.
             val phones = if (it.superPrimary < 0) it.phones else it.phones.mapIndexed { i, p -> p.take(3) + (i == it.superPrimary) }
-            listOf(it.id, it.name, it.first, it.middle, it.last, it.starred, phones, it.accounts.toList())
+            listOf(it.id, it.name, it.first, it.middle, it.last, it.starred, phones, it.accounts.toList(), it.photoId, it.updated)
         }
+    }
+
+    /**
+     * The thumbnails of the photo rows [photoIds] (contacts' `PHOTO_ID`), in one read: one
+     * request per avatar left every row on its initials for seconds after a call.
+     */
+    fun photos(context: Context, photoIds: List<Long>): Map<Long, ByteArray> {
+        if (photoIds.isEmpty()) return emptyMap()
+        val photos = mutableMapOf<Long, ByteArray>()
+        context.contentResolver.query(
+            Data.CONTENT_URI, arrayOf(Data._ID, ContactsContract.CommonDataKinds.Photo.PHOTO),
+            "${Data._ID} IN (${photoIds.joinToString()})", null, null,
+        )?.use { c -> while (c.moveToNext()) c.getBlob(1)?.let { photos[c.getLong(0)] = it } }
+        return photos
     }
 
     /**
@@ -127,6 +163,6 @@ object ContactsSource {
         return resolver.update(Data.CONTENT_URI, set, "${Data._ID} = ?", arrayOf("${chosen.first}")) > 0
     }
 
-    /** Digits only, last 10: the Dart side's numberKey (call_log.dart). */
-    fun numberKey(number: String): String = number.filter(Char::isDigit).takeLast(10)
+    /** The Dart side's numberKey (call_log.dart): [NumberKey]. */
+    fun numberKey(number: String): String = NumberKey.of(number)
 }

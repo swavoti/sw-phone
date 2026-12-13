@@ -80,7 +80,7 @@ Most phones ship a dialer you can't change, and most replacements either look da
 - Light, dark or system theme. **Glass & blur** lets you choose between Edge glow and Liquid glass.
 - **Reduce visual effects** (Full, Reduced or Off) for the app and, separately, for the call screen. It defaults to what your phone's chip handles smoothly.
 - Settings in sections, with search. **Back up & restore** your settings, with automatic backups.
-- English, Italian, Russian, Spanish, Turkish and German, for One Dialer, One Recorder and the website ([add your language](TRANSLATING.md)).
+- English, Italian, Russian, Spanish, Turkish, German, Arabic and French, for One Dialer, One Recorder and the website ([add your language](TRANSLATING.md)).
 
 ### Call recording (optional)
 Recording lives in a separate, sideloaded companion app, **One Recorder**. Install it from [GitHub Releases](https://github.com/syedarhamraza/one-dialer/releases/latest) and recording controls appear in the call screen and Settings. Without it, One Dialer never touches the microphone. Recording laws differ by country, so check yours first.
@@ -103,7 +103,13 @@ It needs Android 10 or newer.
 
 ## Privacy
 
-No ads, no accounts and no servers of its own. Your call log, contacts and notes never leave the phone. The only data sent anywhere is crash and lag diagnostics (Firebase Crashlytics), which contain no numbers, names or call history. Details: [privacy policy](https://syedarhamraza.github.io/one-dialer/privacy/).
+No ads, no accounts and no servers of its own. One Dialer never sends your call log, contacts or notes anywhere. What it does send:
+
+- **Crash and slowdown reports** to Firebase Crashlytics, and **usage statistics** (installs, sessions, app version, phone model, country) to Firebase Analytics. Neither contains numbers, names or call history.
+- **Google Play's own requests**, when it checks for an update or you leave a tip.
+- **A request for release notes** to this project's website, when an update is available.
+
+Android's own backup, if you use it, can also include One Dialer's settings and call notes. Details: [privacy policy](https://syedarhamraza.github.io/one-dialer/privacy/) and [Is it safe?](https://syedarhamraza.github.io/one-dialer/safety/).
 
 ## Permissions
 
@@ -131,6 +137,8 @@ Bug reports, translations and pull requests are welcome.
 
 Thanks to the people who translated or reviewed One Dialer in their language:
 
+- **Arabic:** [Abody](https://github.com/goalene24-sudo) ([#263](https://github.com/syedarhamraza/one-dialer/issues/263))
+- **French:** [C.caillat](https://github.com/cedriccaillat-jpg) ([#282](https://github.com/syedarhamraza/one-dialer/issues/282))
 - **German:** [Hyvan187](https://github.com/Hyvan187) (review)
 
 Want your language here? See [TRANSLATING.md](TRANSLATING.md).
@@ -150,3 +158,5 @@ Thanks to everyone who has helped build One Dialer.
 Copyright (C) 2026 Syed Arham Raza
 
 One Dialer is free software under the [GNU General Public License v3.0](LICENSE). The "One Dialer" name, logo and icons are not covered by that license, so forks must use their own name and icons; see [TRADEMARK.md](TRADEMARK.md).
+
+The call, held-call and missed-call status bar icons (`android/app/src/main/res/drawable/ic_stat_call.xml`, `ic_stat_call_held.xml`, `ic_stat_missed_call.xml`) come from the Android Open Source Project and Material Icons, Copyright The Android Open Source Project and Google LLC, under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0); they keep that license.

@@ -25,6 +25,47 @@ class Changelog {
 
   static const List<ChangelogEntry> entries = [
     ChangelogEntry(
+      version: '1.2.1',
+      date: 'Dec 2026',
+      changes: [
+        'Keypad fills in a phone number you copied',
+        'Video calls: tap your camera tile to swap it with the other person\'s video',
+        'Ringing calls show up as soon as you unlock the phone',
+        'Answering a call on the banner no longer hides it on OPPO, OnePlus and realme',
+        'Call screen opens faster when a call comes in',
+        'Incoming call notification shows up faster',
+        'Incoming calls always show on screen, even with pop-ups turned off',
+        'Recents no longer shows a caller twice when the number is saved with and without the country code',
+        'Find out why One Dialer is missing from Live Alerts on realme',
+        'Helps find why the call screen is slow to appear on some phones',
+        'Screen turns off at your ear even when you answer from the banner or island, and stays off in your pocket',
+        'Fonts you apply from Themes on realme, OPPO and OnePlus show in the app again',
+        'No black screen when One Dialer opens: the app icon shows until your calls appear',
+        'App shows English instead of German when your phone\'s language isn\'t supported',
+        'No black screen while One Dialer starts on vivo phones',
+      ],
+    ),
+    ChangelogEntry(
+      version: '1.2.0',
+      date: 'Dec 2026',
+      changes: [
+        'Help & feedback: join the One Dialer Discord',
+        'Choose a cleaner call screen: hide button labels and call details, and turn off the proximity sensor',
+        'App lock and a private vault for contacts',
+        'Opens straight into Recents, with contact names and photos right away',
+        'Fix the app closing right after it opens',
+        'Open the app faster when it was already running in the background',
+        'Call screen opens straight on your photo background',
+        'Better German, and the app\'s full name in a few setup messages',
+        'Support page says what stays on your phone instead of "no tracking"',
+        'WhatsApp chats open on the first tap',
+        'Recents opens with your calls right away again',
+        'Answering a call from the pop-up on vivo keeps it in the notification',
+        'Block & filter: no more Block messages row, and a cleaner + button',
+        'The app icon looks like the Play Store icon again',
+      ],
+    ),
+    ChangelogEntry(
       version: '1.1.1',
       date: 'Nov 2026',
       changes: [

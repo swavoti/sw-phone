@@ -64,10 +64,11 @@ object RecLog {
 
     fun stamp(at: Long): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(at))
 
-    private val NUMBER = Regex("""\+?\d[\d \-().]{4,}\d""")
+    // A [stamp] first, so its date isn't taken for a number (the helper's log is masked whole).
+    private val NUMBER = Regex("""(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})|\+?\d[\d \-().]{4,}\d""")
 
-    /** Hides anything shaped like a phone number (6 or more digits), keeping shorter ones like ports and sizes. */
+    /** Hides anything shaped like a phone number (6 or more digits), keeping shorter ones like ports and sizes, and timestamps. */
     fun mask(text: String): String = NUMBER.replace(text) { m ->
-        if (m.value.count(Char::isDigit) >= 6) "#".repeat(m.value.length) else m.value
+        if (m.groups[1] == null && m.value.count(Char::isDigit) >= 6) "#".repeat(m.value.length) else m.value
     }
 }

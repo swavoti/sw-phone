@@ -5,6 +5,7 @@ import 'package:dialer/app/layout.dart';
 import 'package:dialer/features/in_call/call_background.dart';
 import 'package:dialer/features/in_call/in_call_screen.dart';
 import 'package:dialer/features/in_call/incoming_controls.dart';
+import 'package:dialer/features/in_call/video_call_view.dart';
 import 'package:dialer/features/in_call/call_screen_widgets.dart';
 import 'package:dialer/widgets/one_ui_floating_modal.dart';
 import 'package:dialer/theme/one_ui_theme.dart';
@@ -16,6 +17,7 @@ import 'package:dialer/l10n/app_localizations.dart';
 import 'package:dialer/core/prefs/dialer_prefs.dart';
 import 'package:dialer/core/contacts/contacts_repository.dart';
 import 'package:dialer/widgets/letter_avatar.dart';
+import 'package:dialer/widgets/sim_badge.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -127,6 +129,25 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('a call answered elsewhere opens without errors in a window that has no size yet', (tester) async {
+    // Answered from the notification, the call screen opens on a connected call in a 0×0 window,
+    // then gets its size: on a phone that scales (360 dp) its controls threw, and debug builds
+    // showed a red screen.
+    await open(tester, size: Size.zero, scaled: true);
+    await emit(tester, [call('ringing')]);
+    for (final size in const [Size(360, 780), Size(0, 0), Size(360, 780), Size(780, 360), Size(360, 780)]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'ringing, $size');
+    }
+    await emit(tester, [call('active')]);
+    for (final size in const [Size(0, 0), Size(360, 780), Size(780, 360), Size(360, 780)]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'connected, $size');
+    }
+  });
+
   testWidgets('a ringing video call can be answered as a voice call', (tester) async {
     await open(tester);
     await emit(tester, [call('ringing')..['video'] = 'bidirectional']);
@@ -168,6 +189,30 @@ void main() {
     // Untouched, they fade on their own.
     await tester.pump(const Duration(seconds: 5));
     expect(opacity(), 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a tap on our camera tile swaps it with their picture', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
+      if (call.method == 'videoTextures') return {'remote': 1, 'local': 2};
+      return null;
+    });
+    await open(tester);
+    await emit(tester, [
+      call('active')..addAll({'video': 'bidirectional', 'peerWidth': 480, 'peerHeight': 640}),
+    ]);
+    final tile = find.bySemanticsLabel('Swap videos');
+    final full = find.byType(VideoCallView);
+    int shown(Finder f) => tester.widget<Texture>(find.descendant(of: f, matching: find.byType(Texture))).textureId;
+    expect((shown(full), shown(tile)), (1, 2));
+    // Right above the buttons, outside their box: it still takes the tap.
+    await tester.tap(tile);
+    await tester.pump();
+    expect((shown(full), shown(tile)), (2, 1));
+    await tester.tap(tile);
+    await tester.pump();
+    expect((shown(full), shown(tile)), (1, 2));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -402,6 +447,47 @@ void main() {
     await tester.tap(find.text('Switch to video call'));
     await tester.pumpAndSettle();
     expect(nativeCalls.where((c) => c.method == 'meetCall').single.arguments['number'], '5550100');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Button labels off: icons only, names kept for screen readers', (tester) async {
+    DialerPrefs.instance.callButtonLabels.value = false;
+    addTearDown(() => DialerPrefs.instance.callButtonLabels.value = true);
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    await emit(tester, [call('ringing')]);
+    // Decline with SMS: just its icon.
+    expect(find.text('SMS reply'), findsNothing);
+    expect(find.byIcon(Icons.sms_rounded), findsOneWidget);
+    await emit(tester, [call('active')]);
+    expect(find.text('Mute'), findsNothing);
+    expect(find.bySemanticsLabel('Mute'), findsOneWidget);
+    // The End pill draws its own word: hidden, its line kept so the row stays level.
+    expect(
+      tester.widget<Visibility>(find.ancestor(of: find.text('End'), matching: find.byType(Visibility))).visible,
+      isFalse,
+    );
+    semantics.dispose();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Call details off: the timer and end reasons only', (tester) async {
+    DialerPrefs.instance.callDetails.value = false;
+    addTearDown(() => DialerPrefs.instance.callDetails.value = true);
+    await open(tester);
+    await emit(tester, [call('dialing')]);
+    expect(find.textContaining('Calling'), findsNothing);
+    await emit(tester, [
+      {...call('active'), 'location': 'United Kingdom'},
+    ]);
+    expect(find.text('United Kingdom'), findsNothing);
+    expect(find.byType(SimBadge), findsNothing);
+    expect(find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+:\d{2}$').hasMatch(w.data ?? '')), findsOneWidget);
+    await emit(tester, [
+      {...call('disconnected'), 'disconnectCode': 'busy'},
+    ]);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Line busy'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

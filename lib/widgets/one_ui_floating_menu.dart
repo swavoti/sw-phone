@@ -67,6 +67,8 @@ class OneUIFloatingMenu {
     final screen = MediaQuery.sizeOf(context);
     final height = (items.length * _rowHeight + _padding * 2) * scale;
     final menuWidth = math.min(width * follow, screen.width - _edge * 2);
+    // A window not laid out yet (the call screen opening) reports a 0-wide screen: no room for a menu.
+    if (menuWidth <= 0) return;
 
     // The button (or [anchorContext]'s widget, e.g. a list row) the menu separates from, or a button-sized spot at the fallback corner.
     Rect? anchor;
@@ -104,6 +106,7 @@ class OneUIFloatingMenu {
       height,
     );
 
+    final still = MediaQuery.disableAnimationsOf(context);
     Haptics.tap();
     isOpen.value = true;
     try {
@@ -116,15 +119,20 @@ class OneUIFloatingMenu {
           barrierDismissible: true,
           barrierColor: Colors.transparent,
           barrierLabel: context.l10n.dismissMenu,
-          transitionDuration: const Duration(milliseconds: 400),
-          reverseTransitionDuration: const Duration(milliseconds: 170),
-          pageBuilder: (context, animation, _) => _PopoverMenu(
-            items: items,
-            button: anchor!,
-            menu: menu,
-            upwards: upwards,
-            animation: animation,
-            size: scale,
+          // Android's Remove animations: it just appears and goes.
+          transitionDuration: still ? Duration.zero : _PopoverMenu.openDuration,
+          reverseTransitionDuration: still ? Duration.zero : const Duration(milliseconds: 110),
+          pageBuilder: (context, animation, _) => SettingsDirection.wrap(
+            context,
+            ModalRoute.of(context),
+            _PopoverMenu(
+              items: items,
+              button: anchor!,
+              menu: menu,
+              upwards: upwards,
+              animation: animation,
+              size: scale,
+            ),
           ),
           transitionsBuilder: (context, animation, secondary, child) => child,
         ),
@@ -135,10 +143,14 @@ class OneUIFloatingMenu {
   }
 }
 
-/// Opens like ColorOS's call-screen More menu (measured from a screen recording):
-/// the whole card, contents and all, pops from a small blank card at the point nearest the button, fading in over the first
-/// ~110 ms and scaling up on a spring with a ~1.5% overshoot that settles in ~330 ms.
-/// It closes by shrinking back to that point, accelerating, and fading out.
+/// Opens like ColorOS 17's contact-page ⋮ menu, which morphs like iOS's liquid glass
+/// (measured edge by edge from a 120 fps recording): a sliver under the button, about 12%
+/// down the card, swells into the card with its width, height, and horizontal and vertical
+/// position each on its own spring, a little calmer than the recording: the width runs
+/// slightly ahead of the height, the card swings a touch past its place sideways, and it
+/// swells ~2% bigger than its size at ~250 ms before easing back. The contents scale with the height and
+/// fade in on a critically damped spring. It closes in 110 ms, going straight back to that
+/// sliver while fading out (opacity is the progress squared).
 class _PopoverMenu extends StatelessWidget {
   const _PopoverMenu({
     required this.items,
@@ -156,13 +168,22 @@ class _PopoverMenu extends StatelessWidget {
   final bool upwards;
   final Animation<double> animation;
 
-  /// ~94% at 150 ms, peak ~1.5% over at ~290 ms, settled by ~330 ms.
-  static final _spring = GlassSpringCurve(
-    SpringDescription.withDampingRatio(mass: 1, stiffness: 320, ratio: .8),
-    const Duration(milliseconds: 400),
-  );
+  /// Long enough for the slowest spring to settle after its overshoot.
+  static const openDuration = Duration(milliseconds: 600);
 
-  static const double _startScale = .2;
+  static GlassSpringCurve _spring(double stiffness, double ratio) =>
+      GlassSpringCurve(SpringDescription.withDampingRatio(mass: 1, stiffness: stiffness, ratio: ratio), openDuration);
+
+  // Fitted to the recording (zero start velocity each). Its width (455) and height (325) both
+  // swell ~1.3% past the card's size, at ~250 and ~300 ms, and ease back by ~540 ms. Here the
+  // swell is a little stronger (~2%, damping .81 → .77); the width and height are drawn
+  // together, so the card runs ~2% wider at most instead of ~9%, and the sideways swing
+  // (damping .72) is halved.
+  static final _x = _spring(420, .8);
+  static final _y = _spring(1040, 1);
+  static final _w = _spring(410, .77);
+  static final _h = _spring(370, .77);
+  static final _fade = _spring(530, 1);
 
   static Widget _glass(ImageFilter? blur, Widget child) =>
       blur == null ? child : BackdropFilter(filter: blur, child: child);
@@ -173,10 +194,14 @@ class _PopoverMenu extends StatelessWidget {
     // flat fill over a fixed blur (a small sigma mid-grow is the costliest: Impeller can't downsample
     // it); off is a solid One UI card.
     final fx = OneUIEffectsController.instance;
-    // It grows away from the button: pivot on the edge facing it, at the point
-    // nearest the button.
-    final pivotX = button.center.dx.clamp(menu.left, menu.right);
-    final pivot = Alignment((pivotX - menu.left) / menu.width * 2 - 1, upwards ? 1 : -1);
+    // Where it swells from, in the card's own coordinates: under the button's middle, 12% in
+    // from the edge facing it, 6% as wide and 11% as tall as the card.
+    final start = Rect.fromCenter(
+      center: Offset(button.center.dx.clamp(menu.left, menu.right) - menu.left, menu.height * (upwards ? .88 : .12)),
+      width: menu.width * .06,
+      height: menu.height * .11,
+    );
+    final end = Offset.zero & menu.size;
     // Built once, on its own layer; only the glass around it animates.
     final items = RepaintBoundary(
       child: _MenuItems(items: this.items, size: size),
@@ -186,26 +211,40 @@ class _PopoverMenu extends StatelessWidget {
       builder: (context, items) {
         final v = animation.value;
         final closing = animation.status == AnimationStatus.reverse;
-        final grow = closing ? Curves.easeIn.transform(v) : _spring.transform(v);
-        final scale = _startScale + (1 - _startScale) * grow;
-        // In fast at the start of opening. Closing, it's gone before the shrink's fast last stretch,
-        // where the tiny card hitched on screen.
-        final fade =
-            (closing
-                    ? Curves.easeOut.transform(((v - .3) / .7).clamp(0.0, 1.0))
-                    : Curves.easeOut.transform((v / .28).clamp(0.0, 1.0)))
-                .clamp(0.0, 1.0);
-        if (fade == 0) return const SizedBox.shrink();
-        // The card scaled about the pivot, in its own coordinates. The glass is laid out at
-        // this size instead of scaled by a Transform: a blur under a scale reads its backdrop
-        // magnified by 1/scale, which dropped frames on Adreno. The radius scales as the
-        // Transform scaled it, so it looks the same.
-        final origin = pivot.alongSize(menu.size);
-        final glass = Rect.fromLTWH(
-          origin.dx * (1 - scale),
-          origin.dy * (1 - scale),
-          menu.width * scale,
-          menu.height * scale,
+        double towards(double from, double to, Curve curve) => from + (to - from) * (closing ? v : curve.transform(v));
+        final fade = closing ? v * v : _fade.transform(v);
+        if (fade <= 0) return const SizedBox.shrink();
+        // The glass is laid out at this size instead of scaled by a Transform: a blur under a
+        // scale reads its backdrop magnified by 1/scale, which dropped frames on Adreno.
+        final glass = Rect.fromCenter(
+          center: Offset(towards(start.center.dx, end.center.dx, _x), towards(start.center.dy, end.center.dy, _y)),
+          width: towards(start.width, end.width, _w),
+          height: towards(start.height, end.height, _h),
+        );
+        // The contents (and the corners) scale with the height, left-aligned in the card.
+        final scale = glass.height / menu.height;
+        // The press clips to its own box: it grows with the card while the card swells past the
+        // menu's size (or swings past its place), else that would be cut off and only the rows
+        // would swell. At rest it's the menu's box.
+        final press = menu.expandToInclude(glass.shift(menu.topLeft));
+        // The base and glass are stretched to fill the card exactly (it runs up to ~2% wider than
+        // the rows' scale); the rows scale evenly with its height, left-aligned.
+        Widget fill(Widget base) => Opacity(
+          opacity: fade,
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: menu.width,
+            maxWidth: menu.width,
+            minHeight: menu.height,
+            maxHeight: menu.height,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Transform(transform: Matrix4.diagonal3Values(glass.width / menu.width, scale, 1), child: base),
+                Transform.scale(scale: scale, alignment: Alignment.topLeft, child: items),
+              ],
+            ),
+          ),
         );
         return Stack(
           children: [
@@ -217,7 +256,9 @@ class _PopoverMenu extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: ShapeDecoration(
                     shape: RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(OneUIFloatingMenu._radius * size * scale)),
+                      borderRadius: BorderRadius.all(
+                        Radius.circular(math.min(OneUIFloatingMenu._radius * size * scale, glass.shortestSide / 2)),
+                      ),
                     ),
                     shadows: [
                       for (final s in OneUIPalette.lightMenuShadow)
@@ -227,39 +268,26 @@ class _PopoverMenu extends StatelessWidget {
                 ),
               ),
             Positioned.fromRect(
-              rect: menu,
+              rect: press,
               child: PressGlow(
                 radius: OneUIFloatingMenu._radius * size,
                 child: Stack(
                   children: [
                     Positioned.fromRect(
-                      rect: glass,
+                      rect: glass.shift(menu.topLeft - press.topLeft),
                       child: ClipRSuperellipse(
-                        borderRadius: BorderRadius.all(Radius.circular(OneUIFloatingMenu._radius * size * scale)),
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(math.min(OneUIFloatingMenu._radius * size * scale, glass.shortestSide / 2)),
+                        ),
                         // Glass style › Liquid glass: the package's glass, laid out at the grown
                         // size like the blur below, with a thin base so rows read over list text.
                         child: fx.liquidPopups
                             ? liquidBody(
                                 context,
-                                radius: OneUIFloatingMenu._radius * size * scale,
-                                child: Opacity(
-                                  opacity: fade,
-                                  child: OverflowBox(
-                                    alignment: Alignment.topLeft,
-                                    minWidth: menu.width,
-                                    maxWidth: menu.width,
-                                    minHeight: menu.height,
-                                    maxHeight: menu.height,
-                                    child: Transform.scale(
-                                      scale: scale,
-                                      alignment: Alignment.topLeft,
-                                      child: ColoredBox(
-                                        color: context.palette.isLight
-                                            ? const Color(0x4DFFFFFF)
-                                            : const Color(0x59141416),
-                                        child: items,
-                                      ),
-                                    ),
+                                radius: math.min(OneUIFloatingMenu._radius * size * scale, glass.shortestSide / 2),
+                                child: fill(
+                                  ColoredBox(
+                                    color: context.palette.isLight ? const Color(0x4DFFFFFF) : const Color(0x59141416),
                                   ),
                                 ),
                               )
@@ -275,43 +303,31 @@ class _PopoverMenu extends StatelessWidget {
                                         sigmaX: fx.isFull ? 10 : fx.blurSigma,
                                         sigmaY: fx.isFull ? 10 : fx.blurSigma,
                                       ),
-                                Opacity(
-                                  opacity: fade,
-                                  child: OverflowBox(
-                                    alignment: Alignment.topLeft,
-                                    minWidth: menu.width,
-                                    maxWidth: menu.width,
-                                    minHeight: menu.height,
-                                    maxHeight: menu.height,
-                                    child: Transform.scale(
-                                      scale: scale,
-                                      alignment: Alignment.topLeft,
-                                      // A dark base keeps the items legible over list text; the call-glass
-                                      // wash, edge glow and lip go on top, as on the header buttons.
-                                      child: ColoredBox(
-                                        color: !fx.isFull
-                                            ? fx.oneUIFill(light: context.palette.isLight)
-                                            // Light: a thin base, so with the glass's own wash it stays
-                                            // see-through like the buttons; the blur keeps rows legible.
-                                            : context.palette.isLight
-                                            ? const Color(0x4DFFFFFF)
-                                            // Dark: nearly opaque black. The header pills' glass sits over the black
-                                            // header; this keeps the menu's wash on the same black over the list.
-                                            : const Color(0xE6000000),
-                                        // The header pills' glass, glow and all. From a cached image: drawn live,
-                                        // its blurred strokes were re-rendered every frame of a press (~10 ms on a
-                                        // Galaxy S25).
-                                        child: fx.isFull
-                                            ? CallBodyArtwork(
-                                                radius: OneUIFloatingMenu._radius * size,
-                                                glow: kMainGlassGlow,
-                                                opacity: mainGlass(context).opacity,
-                                                edges: mainGlass(context).edges,
-                                                child: items!,
-                                              )
-                                            : items,
-                                      ),
-                                    ),
+                                fill(
+                                  // A dark base keeps the items legible over list text; the call-glass
+                                  // wash, edge glow and lip go on top, as on the header buttons.
+                                  ColoredBox(
+                                    color: !fx.isFull
+                                        ? fx.oneUIFill(light: context.palette.isLight)
+                                        // Light: a thin base, so with the glass's own wash it stays
+                                        // see-through like the buttons; the blur keeps rows legible.
+                                        : context.palette.isLight
+                                        ? const Color(0x4DFFFFFF)
+                                        // Dark: nearly opaque black. The header pills' glass sits over the black
+                                        // header; this keeps the menu's wash on the same black over the list.
+                                        : const Color(0xE6000000),
+                                    // The header pills' glass, glow and all. From a cached image: drawn live,
+                                    // its blurred strokes were re-rendered every frame of a press (~10 ms on a
+                                    // Galaxy S25).
+                                    child: fx.isFull
+                                        ? CallBodyArtwork(
+                                            radius: OneUIFloatingMenu._radius * size,
+                                            glow: kMainGlassGlow,
+                                            opacity: mainGlass(context).opacity,
+                                            edges: mainGlass(context).edges,
+                                            child: const SizedBox.expand(),
+                                          )
+                                        : null,
                                   ),
                                 ),
                               ),
@@ -467,7 +483,7 @@ class _MenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = context.palette.isLight ? const Color(0xFF111418) : OneUITheme.textPrimary;
+    final base = context.palette.textPrimary;
     final color = item.enabled ? base : base.withValues(alpha: .38);
     return SizedBox(
       height: OneUIFloatingMenu._rowHeight * size,

@@ -15,6 +15,12 @@ void main() {
   final keys = template.keys.where((k) => !k.startsWith('@')).toSet();
   final locales = [for (final l in AppLocalizations.supportedLocales) l.languageCode];
 
+  test('a phone language the app lacks falls back to English', () {
+    // MaterialApp's default resolution picks the first supported locale when nothing matches.
+    final resolved = basicLocaleListResolution([const Locale('sv', 'SE')], AppLocalizations.supportedLocales);
+    expect(resolved.languageCode, 'en');
+  });
+
   for (final locale in locales.where((l) => l != 'en')) {
     test('$locale has every key and placeholder', () {
       final translation = arb(locale);
@@ -69,10 +75,18 @@ void main() {
 
   test('every language names itself and translates the tabs', () {
     final names = {for (final l in AppLocalizations.supportedLocales) lookupAppLocalizations(l).languageName};
-    expect(names, {'English', 'Italiano', 'Русский', 'Español', 'Türkçe', 'Deutsch'});
+    expect(names, {'English', 'Italiano', 'Русский', 'Español', 'Türkçe', 'Deutsch', 'العربية', 'Français'});
     expect(lookupAppLocalizations(const Locale('de')).navCalls, 'Anrufe');
     expect(lookupAppLocalizations(const Locale('tr')).navContacts, 'Kişiler');
     expect(lookupAppLocalizations(const Locale('es')).callTypeMissed, 'Llamada perdida');
+  });
+
+  test('Arabic uses its one, two, few and many forms', () {
+    final ar = lookupAppLocalizations(const Locale('ar'));
+    expect(ar.contactsCount(1), 'جهة اتصال واحدة');
+    expect(ar.contactsCount(2), 'جهتا اتصال');
+    expect(ar.contactsCount(5), '5 جهات اتصال');
+    expect(ar.contactsCount(11), '11 جهة اتصال');
   });
 
   test('Russian uses its one, few and many forms', () {

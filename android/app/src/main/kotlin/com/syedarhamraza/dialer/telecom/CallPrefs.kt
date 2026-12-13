@@ -14,11 +14,15 @@ object CallPrefs {
     /** Every setting with its default; the Dart side reads and writes these keys. */
     val DEFAULTS: Map<String, Any> = mapOf(
         "incomingStyle" to "banner", // or "full": the call screen opens while unlocked
+        "answerInBanner" to true, // Answer on the ringing banner keeps the call in vivo's island or Live Alerts (CallNotifications)
         "vibrateAnswerEnd" to true,
         "speakerDefault" to false,
+        "proximitySensor" to true, // screen off at the ear during a call (DialerInCallService)
         "autoAnswer" to false,
         "autoAnswerDelay" to 5, // seconds
-        "announceCalls" to "off", // "always", or "headset" (only with headphones)
+        "announceCalls" to "off", // "always" or "custom" (CallAnnouncer; "headset" before, read as "custom")
+        "announceBluetooth" to true, // custom: when Bluetooth audio is connected
+        "announceWired" to true, // custom: when headphones are plugged in
         "flashOnCall" to false, // blink the camera flash while a call rings (CallFlash)
         "autoRecordMode" to "off", // "all", "unknown" (no contact) or "contacts" (RecordRules; needs the companion)
         "recordContacts" to "[]", // contact ids (JSON) recorded in "contacts" mode

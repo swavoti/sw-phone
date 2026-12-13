@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -568,7 +569,11 @@ class _CallSessionState extends State<_CallSession> with TickerProviderStateMixi
                               audio: widget.snapshot.audio,
                               recorder: widget.snapshot.recording,
                               callCount: widget.snapshot.calls.length,
-                              width: landscape ? (constraints.maxWidth - 56) / 2 : constraints.maxWidth - 32,
+                              // The window starts 0×0 when the screen opens on a call answered elsewhere.
+                              width: math.max(
+                                0,
+                                landscape ? (constraints.maxWidth - 56) / 2 : constraints.maxWidth - 32,
+                              ),
                               compact: compact,
                               landscape: landscape,
                               progress: _morph.value,
@@ -671,18 +676,18 @@ class _CallSessionState extends State<_CallSession> with TickerProviderStateMixi
                               ),
                             ),
                             if (!ringing && !ended) typed,
-                            Stack(
-                              clipBehavior: Clip.none,
+                            _OverhangStack(
                               children: [
                                 animatedControls,
                                 if (showsVideo(call) && call.cameraOn)
                                   // Our camera: right above the controls, down in the corner while they're
-                                  // hidden, and out of the dial pad's way.
+                                  // hidden, and out of the dial pad's way. A tap swaps it with theirs.
                                   Positioned(
                                     top: -(VideoPreview.heightFor(call) + 16),
                                     bottom: 8,
                                     right: 0,
                                     child: IgnorePointer(
+                                      ignoring: _keypadOpen,
                                       child: AnimatedOpacity(
                                         opacity: _keypadOpen ? 0 : 1,
                                         duration: fade,
@@ -729,6 +734,27 @@ class _CallSessionState extends State<_CallSession> with TickerProviderStateMixi
 
 /// The DTMF digits typed on the keypad: one centred line that opens above the keys with the
 /// keypad, its latest digits kept in view.
+/// A [Stack] whose children take taps outside its box: our camera's tile hangs above the controls.
+class _OverhangStack extends Stack {
+  const _OverhangStack({super.children}) : super(clipBehavior: Clip.none);
+
+  @override
+  RenderStack createRenderObject(BuildContext context) =>
+      _RenderOverhangStack(textDirection: Directionality.maybeOf(context));
+}
+
+class _RenderOverhangStack extends RenderStack {
+  _RenderOverhangStack({super.textDirection}) : super(clipBehavior: Clip.none);
+
+  // A plain box turns away any touch outside its own size before asking its children.
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!hitTestChildren(result, position: position)) return false;
+    result.add(BoxHitTestEntry(this, position));
+    return true;
+  }
+}
+
 class _TypedDigits extends StatelessWidget {
   const _TypedDigits({required this.digits, required this.progress, required this.compact});
   final String digits;
