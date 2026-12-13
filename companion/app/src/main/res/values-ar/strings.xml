@@ -81,7 +81,13 @@
     <string name="auto_pair_detail">فعّل One Recorder في إمكانية الوصول ليقرأ رمز الإقران بنفسه، ثم يتوقف تلقائياً. Android 13+: إذا كان باهتاً، افتح معلومات التطبيق › ⋮ › السماح بالإعدادات المحظورة أولاً</string>
     <string name="auto_pair_service">إقران One Recorder</string>
     <string name="auto_pair_service_description">يقرأ الرمز المكوّن من 6 أرقام في نافذة إقران تصحيح الأخطاء اللاسلكي حتى لا تضطر إلى كتابته. يقرأ الإعدادات فقط، ولا يضغط على أي شيء أبداً، ويتوقف بعد الإقران أو بعد 5 دقائق.</string>
-    <string name="setup_helper_no_wifi">لم تبدأ: اتصل بشبكة Wi-Fi، ثم اضغط هنا</string>
+    <string name="setup_helper_no_wifi">لم تبدأ: اتصل بشبكة Wi-Fi، أو شغّل adb tcpip 5555 على كمبيوتر عبر USB، ثم اضغط هنا</string>
+    <string name="usb_start">البدء من كمبيوتر (دون Wi-Fi)</string>
+    <string name="usb_start_detail">فعّل تصحيح أخطاء USB، وصِل الهاتف بكمبيوتر عبر USB وشغّل عليه adb tcpip 5555. ثم اضغط هنا واسمح بتصحيح الأخطاء. يبقى ذلك حتى إعادة تشغيل الهاتف</string>
+    <string name="usb_start_failed">لم تبدأ: تحقّق من تفعيل تصحيح أخطاء USB ومن تشغيل adb tcpip 5555، ثم اضغط هنا</string>
+    <string name="usb_start_pair">الإقران مع كمبيوتر عبر USB</string>
+    <string name="usb_start_port">المنفذ 5555 مفتوح</string>
+    <string name="usb_start_port_detail">حتى إعادة تشغيل الهاتف، يمكن لأجهزة أخرى على شبكة Wi-Fi نفسها أن تطلب الاتصال به. لا تسمح بتصحيح الأخطاء إلا إذا بدأته بنفسك</string>
     <string name="setup_helper_debugging_off">لم تبدأ: تصحيح الأخطاء اللاسلكي متوقف. فعّله في خيارات المطوّر (اضغط على رقم الإصدار 7 مرات إذا كانت مخفية)، ثم عُد واضغط على إصلاح</string>
     <string name="setup_helper_connect_failed">لم تبدأ: لم يقبل تصحيح الأخطاء اللاسلكي One Recorder. اضغط هنا للمحاولة مرة أخرى، أو أعد الإقران أدناه. إذا طلب Android السماح بهذه الشبكة، حدّد السماح دائماً على هذه الشبكة</string>
     <string name="pair_again">إعادة الإقران</string>

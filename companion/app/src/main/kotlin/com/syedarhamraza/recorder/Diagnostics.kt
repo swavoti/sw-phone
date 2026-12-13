@@ -31,7 +31,7 @@ object Diagnostics {
             "One Dialer ${dialer ?: "not installed"}",
             "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
             "",
-            "Paired: ${ShellHelper.paired(context)}",
+            "Paired: ${ShellHelper.paired(context)}${if (ShellHelper.pairedOverUsb(context)) " (computer, adb tcpip)" else ""}",
             "Helper running: ${ShellHelper.running(context)}",
             "Start after a reboot (grant): ${ShellHelper.canRestart(context)}",
             "On Wi-Fi: ${ShellHelper.onWifi(context)}, Wireless debugging: ${ShellHelper.wirelessOn(context)}",

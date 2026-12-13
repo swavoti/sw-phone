@@ -43,6 +43,7 @@ class SetupActivity : Activity() {
     override fun onResume() {
         super.onResume()
         render()
+        checkPort()
         RecordingsProvider.notifyStatus(this)
         if (ShellHelper.paired(this)) Watchdog.schedule(this)
         // Back from switching Wireless debugging on (the stopped notification opens it over Setup): no tap needed.
@@ -184,6 +185,7 @@ class SetupActivity : Activity() {
                 Glyph.orb(OneLook.RED, null))
         } else {
             val paired = ShellHelper.paired(this)
+            val helper = helperStep()
             // Notifications first: pairing's code is typed into one.
             val steps = listOf(
                 notificationsStep,
@@ -192,7 +194,8 @@ class SetupActivity : Activity() {
                     paired || ShellHelper.developerOptionsOn(this), getString(R.string.setup_done)) {
                     startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
                 },
-                Step(getString(R.string.setup_pair), getString(R.string.setup_pair_detail), paired, getString(R.string.setup_paired)) {
+                Step(getString(if (ShellHelper.pairedOverUsb(this)) R.string.usb_start_pair else R.string.setup_pair),
+                    getString(R.string.setup_pair_detail), paired, getString(R.string.setup_paired)) {
                     // The code is typed into a notification: blocked, it never shows (issue #172).
                     if (!notificationsOn) notificationsStep.fix?.invoke()
                     else {
@@ -200,7 +203,7 @@ class SetupActivity : Activity() {
                         startActivity(ShellHelper.wirelessDebuggingIntent())
                     }
                 },
-                helperStep(),
+                helper,
                 batteryStep,
             )
             val next = steps.indexOfFirst { !it.ok }
@@ -228,7 +231,8 @@ class SetupActivity : Activity() {
                         leading = Glyph.step(i + 1, pal.text), onTap = step.fix)
                     else -> page.row(step.title, getString(R.string.step_after, i), leading = Glyph.step(i + 1, pal.text2))
                 }
-            } + (if (paired) pairedRows() else listOf(page.row(getString(R.string.auto_pair), getString(R.string.auto_pair_detail)) {
+            } + listOfNotNull(if (!helper.ok) usbRow() else if (portOpen) portRow() else null) +
+                (if (paired) pairedRows() else listOf(page.row(getString(R.string.auto_pair), getString(R.string.auto_pair_detail)) {
                 // Once One Recorder holds WRITE_SECURE_SETTINGS (pairing again) it turns the service on itself.
                 if (!(ShellHelper.canRestart(this) && PairingAccessibilityService.enable(this))) {
                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -303,6 +307,30 @@ class SetupActivity : Activity() {
     }
 
     private var starting = false
+
+    /**
+     * adbd still listens on the computer start's port. Shell can't turn it off (adbd_config_prop), and
+     * restarting adbd ends the helper on some phones, so Setup says so until the phone restarts.
+     */
+    private var portOpen = false
+
+    private fun checkPort() = thread {
+        val open = Adb.localOpen()
+        runOnUiThread { if (open != portOpen && !isDestroyed) { portOpen = open; render() } }
+    }
+
+    private fun portRow() = page.row(getString(R.string.usb_start_port), getString(R.string.usb_start_port_detail), OneLook.RED)
+
+    /** No Wi-Fi to pair on: a computer's `adb tcpip 5555` over USB lets the helper start (and counts as paired). */
+    private fun usbRow(): View {
+        // On Wi-Fi the helper step says why; off it, this was the way that was tried.
+        val failed = ShellHelper.startFailed && !starting && !ShellHelper.onWifi(this)
+        return page.row(getString(R.string.usb_start), getString(when {
+            starting -> R.string.setup_helper_starting
+            failed -> R.string.usb_start_failed
+            else -> R.string.usb_start_detail
+        }), subtitleColor = if (failed) OneLook.RED else null, onTap = if (starting) null else ({ startHelper() }))
+    }
 
     private fun onOff(on: Boolean) = if (on) "on" else "off"
 
@@ -379,6 +407,7 @@ class SetupActivity : Activity() {
             runOnUiThread {
                 starting = false
                 if (!isDestroyed) render()
+                checkPort()
             }
         }
     }

@@ -34,7 +34,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * One Recorder's own ADB client, over the phone's Wireless debugging (libadb-android). Its key
+ * One Recorder's own ADB client, over the phone's Wireless debugging or, after a computer's
+ * `adb tcpip 5555`, adbd's local TCP port (libadb-android). Its key
  * pair lives in the app's private files; once paired, it connects without asking again. Every
  * method blocks: call them off the main thread.
  */
@@ -42,6 +43,14 @@ class Adb private constructor(private val files: File) : AbsAdbConnectionManager
     companion object {
         private const val DAY_MS = 86_400_000L
         private val HEX = Regex("0x[0-9a-fA-F]+") // SSL errors carry a fresh pointer each time
+        private const val LOCALHOST = "127.0.0.1"
+        /** What `adb tcpip 5555`, run on a computer over USB, opens: no Wi-Fi needed, until the next reboot. */
+        private const val LOCAL_PORT = 5555
+
+        /** adbd listens on [LOCAL_PORT]; a closed port refuses at once. Blocks briefly. */
+        fun localOpen(): Boolean = runCatching {
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress(LOCALHOST, LOCAL_PORT), 300) }
+        }.isSuccess
 
         @Volatile private var instance: Adb? = null
 
@@ -113,9 +122,12 @@ class Adb private constructor(private val files: File) : AbsAdbConnectionManager
 
     @Volatile private var lastFailure: String? = null
 
-    /** Connects to Wireless debugging (found over mDNS), or false when it's off or this app isn't paired. */
+    /**
+     * Connects to adbd's local TCP port when a computer opened it, else to Wireless debugging (found
+     * over mDNS); false when neither answers or this app isn't trusted.
+     */
     fun connectNow(context: Context, timeoutMs: Long): Boolean = try {
-        (isConnected || autoConnect(context, timeoutMs)).also { refused = false; lastFailure = null }
+        (isConnected || connectLocal() || autoConnect(context, timeoutMs)).also { refused = false; lastFailure = null }
     } catch (e: Exception) {
         // Starts retry every second and fail the same way: one line per new reason, not a stack trace each.
         val reason = generateSequence(e as Throwable) { it.cause }.joinToString(" <- ") {
@@ -126,6 +138,15 @@ class Adb private constructor(private val files: File) : AbsAdbConnectionManager
         // adbd fails the TLS handshake for a key it doesn't trust (CERTIFICATE_VERIFY_FAILED).
         refused = generateSequence(e as Throwable) { it.cause }.any { it is javax.net.ssl.SSLException }
         false
+    }
+
+    /** Plain ADB with an RSA key, no pairing: the first connection shows Android's "Allow debugging?". */
+    private fun connectLocal(): Boolean {
+        if (!localOpen()) return false
+        return runCatching { connect(LOCALHOST, LOCAL_PORT) }
+            .onFailure { RecLog.w("adb tcpip port connect failed", it) }
+            .getOrDefault(false)
+            .also { if (it) RecLog.w("connected on the adb tcpip port") }
     }
 
     /** Runs a shell command and returns what it printed. */

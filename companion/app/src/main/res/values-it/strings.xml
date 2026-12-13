@@ -80,7 +80,13 @@
     <string name="auto_pair_detail">Attiva One Recorder in Accessibilità: legge da solo il codice di associazione, poi si disattiva. Android 13+: se è disattivato in grigio, apri Info app › ⋮ › Consenti impostazioni con restrizioni</string>
     <string name="auto_pair_service">Associazione di One Recorder</string>
     <string name="auto_pair_service_description">Legge il codice a 6 cifre nella finestra di associazione del debug wireless, così non devi digitarlo. Legge solo Impostazioni, non tocca mai nulla e si disattiva dopo l\'associazione o dopo 5 minuti.</string>
-    <string name="setup_helper_no_wifi">Non avviato: connettiti al Wi-Fi, poi tocca qui</string>
+    <string name="setup_helper_no_wifi">Non avviato: connettiti al Wi-Fi o esegui adb tcpip 5555 da un computer via USB, poi tocca qui</string>
+    <string name="usb_start">Avvia da un computer (senza Wi-Fi)</string>
+    <string name="usb_start_detail">Attiva il debug USB, collega un computer via USB ed eseguici adb tcpip 5555. Poi tocca qui e consenti il debug. Dura fino al riavvio del telefono</string>
+    <string name="usb_start_failed">Non avviato: controlla che il debug USB sia attivo e che adb tcpip 5555 sia stato eseguito, poi tocca qui</string>
+    <string name="usb_start_pair">Associa con un computer via USB</string>
+    <string name="usb_start_port">La porta 5555 è aperta</string>
+    <string name="usb_start_port_detail">Fino al riavvio del telefono, altri dispositivi sulla stessa rete Wi-Fi possono chiedere di connettersi. Consenti il debug solo se l\'hai avviato tu</string>
     <string name="setup_helper_debugging_off">Non avviato: il Debug wireless è disattivato. Attivalo in Opzioni sviluppatore (tocca 7 volte Numero build se sono nascoste), poi torna qui e tocca Risolvi</string>
     <string name="setup_helper_connect_failed">Non avviato: il Debug wireless non ha accettato One Recorder. Tocca qui per riprovare, oppure Associa di nuovo qui sotto. Se Android ha chiesto di consentire questa rete, spunta Consenti sempre su questa rete</string>
     <string name="pair_again">Associa di nuovo</string>

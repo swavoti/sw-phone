@@ -81,7 +81,13 @@
     <string name="auto_pair_detail">Activez One Recorder dans Accessibilité : il lit lui-même le code d\'association, puis se désactive. Android 13 et plus : s\'il est grisé, ouvrez d\'abord Infos sur l\'appli › ⋮ › Autoriser les paramètres restreints</string>
     <string name="auto_pair_service">Association One Recorder</string>
     <string name="auto_pair_service_description">Lit le code à 6 chiffres de la fenêtre d\'association du Débogage sans fil pour que vous n\'ayez pas à le saisir. Lit seulement les Paramètres, n\'appuie jamais sur rien, et se désactive une fois associé ou après 5 minutes.</string>
-    <string name="setup_helper_no_wifi">Pas lancé : connectez-vous au Wi-Fi, puis appuyez ici</string>
+    <string name="setup_helper_no_wifi">Pas lancé : connectez-vous au Wi-Fi, ou lancez adb tcpip 5555 sur un ordinateur relié en USB, puis appuyez ici</string>
+    <string name="usb_start">Démarrer depuis un ordinateur (sans Wi-Fi)</string>
+    <string name="usb_start_detail">Activez le Débogage USB, reliez le téléphone à un ordinateur en USB et lancez-y adb tcpip 5555. Puis appuyez ici et autorisez le débogage. Valable jusqu\'au redémarrage du téléphone</string>
+    <string name="usb_start_failed">Pas lancé : vérifiez que le Débogage USB est activé et que adb tcpip 5555 a été lancé, puis appuyez ici</string>
+    <string name="usb_start_pair">Associer avec un ordinateur en USB</string>
+    <string name="usb_start_port">Le port 5555 est ouvert</string>
+    <string name="usb_start_port_detail">Jusqu\'au redémarrage du téléphone, d\'autres appareils sur le même Wi-Fi peuvent demander à s\'y connecter. N\'autorisez le débogage que si vous l\'avez lancé vous-même</string>
     <string name="setup_helper_debugging_off">Pas lancé : le Débogage sans fil est désactivé. Activez-le dans les Options pour les développeurs (appuyez 7 fois sur Numéro de build si elles sont masquées), puis revenez et appuyez sur Corriger</string>
     <string name="setup_helper_connect_failed">Pas lancé : le Débogage sans fil n\'a pas accepté One Recorder. Appuyez ici pour réessayer, ou sur Associer à nouveau plus bas. Si Android a demandé d\'autoriser ce réseau, cochez Toujours autoriser sur ce réseau</string>
     <string name="pair_again">Associer à nouveau</string>

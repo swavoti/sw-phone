@@ -323,7 +323,7 @@ export const en = {
         blocks: [
           {
             ul: [
-              "**“Both sides is paused” in One Dialer, or Helper: Not running:** the phone restarted away from Wi-Fi. Connect to Wi-Fi and tap **Start** in One Recorder. Until it's running, calls can't be recorded.",
+              "**“Both sides is paused” in One Dialer, or Helper: Not running:** the phone restarted away from Wi-Fi. Connect to Wi-Fi and tap **Start** in One Recorder. Until it's running, calls can't be recorded. No Wi-Fi nearby? Turn on USB debugging, connect a computer by USB, run `adb tcpip 5555` on it, then tap **Start from a computer** in One Recorder and allow debugging. That lasts until the phone restarts. Meanwhile other devices on the same Wi-Fi can ask to connect, so only allow debugging when you started it yourself.",
               "**A banking app still won't open:** look at **Turn off Developer options** in One Recorder. If it says your phone needs USB or Wireless debugging to stay on, that app is checking for it, and there's no way around it on that phone.",
               "**The pairing code isn't accepted:** keep the pairing dialog open while you type the code, on the same Wi-Fi network. If it still fails, close the dialog, open it again for a new code and try once more.",
               "**The recording has only one voice, or nothing:** some phones lose one side over Wi-Fi calling, and a few don't allow recording the line at all. Try the same call over the mobile network.",
