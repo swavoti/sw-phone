@@ -236,7 +236,10 @@ object ShellMain {
     /**
      * A recording of what's played for voice calls, through hidden AudioPolicy APIs (needs shell's
      * MODIFY_AUDIO_ROUTING and CAPTURE_VOICE_COMMUNICATION_OUTPUT, Android 14+, and the shell context).
-     * Loopback-render keeps it playing in the earpiece. ShizuCallRecorder captures VoIP the same way.
+     * Loopback-render keeps it playing in the earpiece. The AudioPolicy steps follow scrcpy's
+     * AudioPlaybackCapture (Apache-2.0, github.com/Genymobile/scrcpy); capturing voice-communication
+     * playback for calls (the usage rule and voiceCommunicationCaptureAllowed) follows ShizuCallRecorder
+     * by kitsumed (GPL-3.0, github.com/kitsumed/ShizuCallRecorder).
      */
     @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
     private fun openPlayback(context: Context?): AudioRecord? {
