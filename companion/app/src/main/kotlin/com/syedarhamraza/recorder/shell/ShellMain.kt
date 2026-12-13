@@ -205,7 +205,8 @@ object ShellMain {
     /** One status byte (1 recording, 0 refused), then 48 kHz 16-bit mono little-endian PCM until One Recorder hangs up. */
     private fun stream(socket: Socket, context: Context?) {
         val out = socket.getOutputStream()
-        val record = open(context)
+        // A phone whose audio refuses the shell context still records on the plain path.
+        val record = open(context) ?: context?.let { log("retrying without the shell context"); open(null) }
         if (record == null) {
             log("recording refused")
             out.write(0)
@@ -265,6 +266,8 @@ object ShellMain {
      * A context that says it's the shell app, so the audio system attributes the recording to
      * com.android.shell (whose uid this is). Adapted from scrcpy's FakeContext and Workarounds
      * (Apache-2.0, github.com/Genymobile/scrcpy), which record audio from app_process the same way.
+     * The system-thread flag and ConfigurationController came to us through ShizuCallRecorder by
+     * kitsumed (GPL-3.0, github.com/kitsumed/ShizuCallRecorder), whose ShellWorkarounds apply them from scrcpy.
      */
     @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
     private fun shellContext(): Context? = runCatching {
@@ -272,6 +275,16 @@ object ShellMain {
         val activityThreadClass = Class.forName("android.app.ActivityThread")
         val activityThread = activityThreadClass.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
         activityThreadClass.getDeclaredField("sCurrentActivityThread").apply { isAccessible = true }.set(null, activityThread)
+        // A system thread, as scrcpy's Workarounds make it: system paths skip app-only checks for it.
+        runCatching { activityThreadClass.getDeclaredField("mSystemThread").apply { isAccessible = true }.setBoolean(activityThread, true) }
+        // Android 12+ reads ActivityThread's ConfigurationController while making the system context;
+        // left null it throws there (seen on a Galaxy S25, Android 17).
+        runCatching {
+            val controllerClass = Class.forName("android.app.ConfigurationController")
+            val controller = controllerClass.getDeclaredConstructor(Class.forName("android.app.ActivityThreadInternal"))
+                .apply { isAccessible = true }.newInstance(activityThread)
+            activityThreadClass.getDeclaredField("mConfigurationController").apply { isAccessible = true }.set(activityThread, controller)
+        }.onFailure { log("configuration controller: $it") }
         // Some audio policy paths read the current app's ApplicationInfo.
         runCatching {
             val bindClass = Class.forName("android.app.ActivityThread\$AppBindData")
@@ -288,7 +301,11 @@ object ShellMain {
             activityThreadClass.getDeclaredField("mInitialApplication").apply { isAccessible = true }.set(activityThread, app)
         }
         shell
-    }.onFailure { log("shell context: $it") }.getOrNull()
+    }.onFailure { e ->
+        // Reflection wraps the real error: log the innermost cause and where it came from.
+        val cause = generateSequence(e) { it.cause }.last()
+        log("shell context: $cause at ${cause.stackTrace.take(3).joinToString(" < ")}")
+    }.getOrNull()
 
     private class ShellContext(base: Context) : ContextWrapper(base) {
         override fun getPackageName() = SHELL
