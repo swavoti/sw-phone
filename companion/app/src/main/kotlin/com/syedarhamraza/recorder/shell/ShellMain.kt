@@ -262,6 +262,8 @@ object ShellMain {
      * A context that says it's the shell app, so the audio system attributes the recording to
      * com.android.shell (whose uid this is). Adapted from scrcpy's FakeContext and Workarounds
      * (Apache-2.0, github.com/Genymobile/scrcpy), which record audio from app_process the same way.
+     * The system-thread flag and ConfigurationController came to us through ShizuCallRecorder by
+     * kitsumed (GPL-3.0, github.com/kitsumed/ShizuCallRecorder), whose ShellWorkarounds apply them from scrcpy.
      */
     @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
     private fun shellContext(): Context? = runCatching {
