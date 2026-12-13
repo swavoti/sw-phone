@@ -57,9 +57,10 @@ class LetterAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(shape: BoxShape.circle, color: colorFor(name)),
+      // ColorOS 17's letter: caps 0.35 of the circle, in a medium weight (measured from its Phone app).
       child: Text(
         text,
-        style: TextStyle(fontSize: size * 0.44, fontWeight: FontWeight.w400, color: Colors.white),
+        style: TextStyle(fontSize: size * 0.5, fontWeight: FontWeight.w500, color: Colors.white),
       ),
     );
   }
