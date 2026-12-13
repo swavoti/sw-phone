@@ -40,6 +40,24 @@ class BothSidesTest {
     }
 
     @Test
+    fun onlyPureZerosCountAsABlockedSource() {
+        assert(ShellMain.silent(ByteArray(8), 8))
+        assert(!ShellMain.silent(byteArrayOf(0, 0, 1, 0), 4)) // one sample of line noise
+        assert(ShellMain.silent(byteArrayOf(0, 0, 1, 0), 2)) // only the bytes read count
+    }
+
+    @Test
+    fun twoSourcesMixIntoOneWithoutWrappingAround() {
+        fun pcm(vararg samples: Int) = ByteArray(samples.size * 2).also { b ->
+            samples.forEachIndexed { i, s -> b[2 * i] = s.toByte(); b[2 * i + 1] = (s shr 8).toByte() }
+        }
+        fun samples(b: ByteArray) = (b.indices step 2).map { ((b[it].toInt() and 0xff) or (b[it + 1].toInt() shl 8)) }
+        val dst = pcm(1000, -1000, 30000, -30000, 5)
+        ShellMain.mix(dst, pcm(234, -234, 10000, -10000, 0), dst.size)
+        assertEquals(listOf(1234, -1234, 32767, -32768, 5), samples(dst))
+    }
+
+    @Test
     fun theHelperDropsEverythingElse() {
         assertNull(ShellMain.parse(null, token))
         assertNull(ShellMain.parse("", token))

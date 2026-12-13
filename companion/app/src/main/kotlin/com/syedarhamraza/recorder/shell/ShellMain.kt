@@ -31,7 +31,7 @@ import kotlin.system.exitProcess
  *     CLASSPATH=<base.apk> app_process /system/bin com.syedarhamraza.recorder.shell.ShellMain <port> <token> <base.apk>
  *
  * Shell may record [MediaRecorder.AudioSource.VOICE_CALL] (both sides, straight from the call),
- * which installed apps can't. That's all it does: on 127.0.0.1:<port>, a connection that opens
+ * which installed apps can't; where a phone gives only zeros there, [SOURCES] has the fallbacks. That's all it does: on 127.0.0.1:<port>, a connection that opens
  * with the secret token gets the call's raw PCM, and nothing else is understood. It exits when
  * One Recorder is uninstalled or updated (the APK it runs from goes away).
  *
@@ -198,12 +198,78 @@ object ShellMain {
         null
     }
 
+    /**
+     * Where the call's audio is read from, tried in order. Some phones hand shell nothing but zeros
+     * from [MediaRecorder.AudioSource.VOICE_CALL] (ShizuCallRecorder offers the same alternatives):
+     * the two directions apart, then the microphone with the far side, which at worst keeps your voice.
+     */
+    private val SOURCES = listOf(
+        "voice call" to listOf(MediaRecorder.AudioSource.VOICE_CALL),
+        "uplink+downlink" to listOf(MediaRecorder.AudioSource.VOICE_UPLINK, MediaRecorder.AudioSource.VOICE_DOWNLINK),
+        "mic+downlink" to listOf(MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_DOWNLINK),
+    )
+
+    /** Pure zeros this long from the start mean the source is blocked: a real line always has some noise. */
+    private const val SILENT_BYTES = RATE * 2 * 3
+
+    /** Every 16-bit little-endian sample in [buffer]'s first [n] bytes is exactly zero. */
+    fun silent(buffer: ByteArray, n: Int): Boolean {
+        for (i in 0 until n) if (buffer[i].toInt() != 0) return false
+        return true
+    }
+
+    /** Adds [src]'s first [n] bytes of 16-bit little-endian samples into [dst], clipped at full scale. */
+    fun mix(dst: ByteArray, src: ByteArray, n: Int) {
+        var i = 0
+        while (i + 1 < n) {
+            val a = (dst[i].toInt() and 0xff) or (dst[i + 1].toInt() shl 8)
+            val b = (src[i].toInt() and 0xff) or (src[i + 1].toInt() shl 8)
+            val sum = (a + b).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            dst[i] = sum.toByte()
+            dst[i + 1] = (sum shr 8).toByte()
+            i += 2
+        }
+    }
+
+    /** One or two recordings read as one mono stream. */
+    private class Capture(val name: String, private val records: List<AudioRecord>) {
+        private val extra = ByteArray(CHUNK_BYTES)
+
+        /** Bytes read into [buffer], or a negative AudioRecord error. */
+        fun read(buffer: ByteArray): Int {
+            val n = records[0].read(buffer, 0, buffer.size)
+            if (n <= 0) return n
+            for (record in records.drop(1)) {
+                val m = record.read(extra, 0, n)
+                if (m > 0) mix(buffer, extra, m)
+            }
+            return n
+        }
+
+        fun release() = records.forEach { runCatching { it.stop() }; it.release() }
+    }
+
+    /** The first source from [from] that opens, tried with the shell context and then without. */
+    private fun capture(context: Context?, from: Int): Pair<Int, Capture>? {
+        for (i in from until SOURCES.size) {
+            val (name, sources) = SOURCES[i]
+            val records = mutableListOf<AudioRecord>()
+            for (source in sources) {
+                // A phone whose audio refuses the shell context still records on the plain path.
+                val record = open(source, context) ?: context?.let { log("$name: retrying without the shell context"); open(source, null) }
+                if (record == null) break
+                records += record
+            }
+            if (records.size == sources.size) return i to Capture(name, records).also { log("source: $name") }
+            records.forEach { it.release() }
+        }
+        return null
+    }
+
     /** One status byte (1 recording, 0 refused), then 48 kHz 16-bit mono little-endian PCM until One Recorder hangs up. */
     private fun stream(socket: Socket, context: Context?) {
         val out = socket.getOutputStream()
-        // A phone whose audio refuses the shell context still records on the plain path.
-        val record = open(context) ?: context?.let { log("retrying without the shell context"); open(null) }
-        if (record == null) {
+        var (index, capture) = capture(context, 0) ?: run {
             log("recording refused")
             out.write(0)
             return
@@ -212,30 +278,46 @@ object ShellMain {
             out.write(1)
             log("recording")
             val buffer = ByteArray(CHUNK_BYTES)
+            // Zeros since this source opened; null once it has given real audio, or no other source is left.
+            var zeros: Int? = if (index < SOURCES.lastIndex) 0 else null
             while (true) {
-                val n = record.read(buffer, 0, buffer.size)
+                val n = capture.read(buffer)
                 if (n < 0) {
                     log("audio read error $n")
                     break
                 }
-                if (n > 0) out.write(buffer, 0, n)
+                if (n == 0) continue
+                out.write(buffer, 0, n)
+                val z = zeros ?: continue
+                zeros = if (!silent(buffer, n)) null else z + n
+                if ((zeros ?: 0) < SILENT_BYTES) continue
+                val next = capture(context, index + 1)
+                if (next == null) {
+                    log("${capture.name} silent, no other source opened")
+                    zeros = null
+                    continue
+                }
+                log("${capture.name} silent for 3 s: switching")
+                capture.release()
+                index = next.first
+                capture = next.second
+                zeros = if (index < SOURCES.lastIndex) 0 else null
             }
         } catch (_: IOException) {
             // One Recorder closed the connection: the recording is over.
         } finally {
             log("recording ended")
-            runCatching { record.stop() }
-            record.release()
+            capture.release()
         }
     }
 
     @SuppressLint("MissingPermission") // the shell user holds RECORD_AUDIO and CAPTURE_AUDIO_OUTPUT
-    private fun open(context: Context?): AudioRecord? {
+    private fun open(source: Int, context: Context?): AudioRecord? {
         val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (min <= 0) return log("no buffer size: $min").let { null }
         val record = try {
             AudioRecord.Builder()
-                .setAudioSource(MediaRecorder.AudioSource.VOICE_CALL)
+                .setAudioSource(source)
                 .setAudioFormat(
                     AudioFormat.Builder().setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build(),
