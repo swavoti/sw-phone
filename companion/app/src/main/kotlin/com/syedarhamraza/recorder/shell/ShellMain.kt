@@ -488,7 +488,8 @@ object ShellMain {
      * The system-thread flag and ConfigurationController came to us through ShizuCallRecorder by
      * kitsumed (GPL-3.0, github.com/kitsumed/ShizuCallRecorder), whose ShellWorkarounds apply them from scrcpy.
      */
-    @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
+    // BlockedPrivateApi is the app's targetSdk rule; app_process as shell has no targetSdk, so nothing blocks these here.
+    @SuppressLint("PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi")
     private fun shellContext(): Context? = runCatching {
         Looper.prepareMainLooper()
         val activityThreadClass = Class.forName("android.app.ActivityThread")
