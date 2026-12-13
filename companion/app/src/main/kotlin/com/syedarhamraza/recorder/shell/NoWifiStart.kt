@@ -62,7 +62,7 @@ object NoWifiStart {
         try {
             val deadline = System.currentTimeMillis() + WINDOW_MS
             while (System.currentTimeMillis() < deadline) {
-                if (ShellHelper.start(context)) return true
+                if (ShellHelper.start(context, offline = true)) return true
             }
             return false
         } finally {
