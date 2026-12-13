@@ -8,6 +8,7 @@ import '../core/contacts/contacts_repository.dart';
 import '../core/telecom/call_info.dart';
 import '../core/telecom/telecom_bridge.dart';
 import '../l10n/l10n.dart';
+import '../core/ask_permission.dart';
 import 'one_ui_floating_menu.dart';
 import 'one_ui_toast.dart';
 import 'place_call.dart';
@@ -58,7 +59,7 @@ Future<List<VideoOption>> videoOptions(String number, {bool? carrier}) async {
 
 /// Asks for the camera (carrier video calls only); false when it isn't allowed, with a toast.
 Future<bool> cameraAllowed(BuildContext context) async {
-  if (await Permission.camera.request().isGranted) return true;
+  if (await Permission.camera.ask().isGranted) return true;
   if (context.mounted) OneUIToast.show(context, context.l10n.cameraNeeded);
   return false;
 }
@@ -109,7 +110,10 @@ Future<bool> placeVideoCall(
   final bridge = TelecomBridge.instance;
   try {
     if (pick.dataId case final id?) {
-      await bridge.openContactData(id, pick.mimeType!);
+      final contactId = ContactsRepository.instance.contactFor(number)?.id;
+      if (!await bridge.openContactData(contactId: contactId, dataId: id, mimeType: pick.mimeType!)) {
+        throw PlatformException(code: 'NO_APP');
+      }
     } else if (!await bridge.meetCall(number)) {
       throw PlatformException(code: 'NO_APP');
     }

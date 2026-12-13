@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/recents/call_log.dart' show numberHome;
 import 'call_info.dart';
 
 /// Dart side of `CallBridge.kt`. Keep channel and method names in sync.
@@ -16,6 +17,9 @@ class TelecomBridge {
 
   /// Big reads, answered off Android's main thread (see `CallBridge.readData`).
   static const _data = MethodChannel('com.syedarhamraza.dialer/data');
+
+  /// The call log's own queue, so Recents never waits behind the contacts read.
+  static const _callLog = MethodChannel('com.syedarhamraza.dialer/call_log');
 
   /// Fires when the app is opened from a `tel:` link while already running.
   void Function(String number)? onDialIntent;
@@ -71,7 +75,7 @@ class TelecomBridge {
   Future<Uint8List?> takePhoto() => _methods.invokeMethod<Uint8List>('takePhoto');
 
   // Contact extras (ContactExtras.kt)
-  /// WhatsApp / WhatsApp Business chat rows for a contact: label, dataId, mimeType, icon (PNG bytes).
+  /// WhatsApp / WhatsApp Business / Telegram chat rows for a contact: label, dataId, mimeType, icon (PNG bytes).
   Future<List<Map<Object?, Object?>>> getMessagingApps(String contactId) async =>
       await _methods.invokeListMethod<Map<Object?, Object?>>('getMessagingApps', {'contactId': contactId}) ?? const [];
 
@@ -79,8 +83,24 @@ class TelecomBridge {
   Future<List<Map<Object?, Object?>>> getVideoApps(String contactId) async =>
       await _methods.invokeListMethod<Map<Object?, Object?>>('getVideoApps', {'contactId': contactId}) ?? const [];
 
-  Future<void> openContactData(int dataId, String mimeType) =>
-      _methods.invokeMethod('openContactData', {'dataId': dataId, 'mimeType': mimeType});
+  /// The installed chat apps (WhatsApp, WhatsApp Business, Telegram) that can open a chat with a typed
+  /// [number]: label, pkg, icon (PNG bytes). Empty when the number can't be placed internationally.
+  Future<List<Map<Object?, Object?>>> getChatAppsForNumber(String number) async =>
+      await _methods.invokeListMethod<Map<Object?, Object?>>('getChatAppsForNumber', {'number': number}) ?? const [];
+
+  /// Opens app [pkg]'s chat with [number] by its own link. False when nothing opened.
+  Future<bool> openChatByNumber(String number, String pkg) async =>
+      await _methods.invokeMethod<bool>('openChatByNumber', {'number': number, 'pkg': pkg}) ?? false;
+
+  /// Opens [contactId]'s [mimeType] app row (read again natively; [dataId] is the page's copy, null
+  /// for a WhatsApp chat by number). False when nothing opened.
+  Future<bool> openContactData({String? contactId, int? dataId, required String mimeType}) async =>
+      await _methods.invokeMethod<bool>('openContactData', {
+        'contactId': contactId,
+        'dataId': dataId,
+        'mimeType': mimeType,
+      }) ??
+      false;
 
   /// The accounts' copies linked into a contact: id, name, accountType, accountName.
   Future<List<Map<Object?, Object?>>> getRawContacts(String contactId) async =>
@@ -105,6 +125,32 @@ class TelecomBridge {
 
   /// A .vcf file's text from the files app; null when cancelled.
   Future<String?> pickVcf() => _methods.invokeMethod<String>('pickVcf');
+
+  /// App lock and the private vault need a screen lock (PIN, pattern or password) on the phone.
+  Future<bool> appLockAvailable() async => await _methods.invokeMethod<bool>('appLockAvailable') ?? false;
+
+  /// The phone's fingerprint, face or screen-lock prompt under [title]; true when unlocked.
+  Future<bool> authenticate(String title) async =>
+      await _methods.invokeMethod<bool>('authenticate', {'title': title}) ?? false;
+
+  /// Hides the app from the recents thumbnail (and, before Android 13, from screenshots).
+  Future<void> setSecure(bool on) => _methods.invokeMethod('setSecure', {'on': on});
+
+  /// True while one of our own pickers or the unlock prompt covers the app.
+  Future<bool> expectingReturn() async => await _methods.invokeMethod<bool>('expectingReturn') ?? false;
+
+  /// The private vault (`Vault.kt`): `contacts` (id, name, numbers, vcard) and `calls` (number,
+  /// date, duration, type as the call log's TYPE), newest first.
+  Future<Map<Object?, Object?>> vaultRead() async =>
+      await _methods.invokeMapMethod<Object?, Object?>('vaultRead') ?? const {};
+
+  /// Adds a contact to the vault (its calls in the call log move with it); returns its id.
+  Future<String> vaultAdd(String name, List<String> numbers, String vcard) async =>
+      (await _methods.invokeMethod<String>('vaultAdd', {'name': name, 'numbers': numbers, 'vcard': vcard}))!;
+
+  /// Takes a contact out of the vault; its calls go back to the call log when [restoreCalls].
+  Future<void> vaultRemove(String id, {required bool restoreCalls}) =>
+      _methods.invokeMethod('vaultRemove', {'id': id, 'restoreCalls': restoreCalls});
 
   /// Back up now: writes the one backup file in the backup folder, over the last one (picking the
   /// folder first if there is none). True when saved, false when the folder can't be written,
@@ -150,9 +196,22 @@ class TelecomBridge {
     ];
   }
 
+  /// Loads [numberHome], the SIM country [numberKey] matches numbers in.
+  Future<void> loadNumberHome() async {
+    try {
+      final home = await _methods.invokeMapMethod<String, String>('numberHome');
+      if (home case {'code': final code, 'trunk': final trunk}) numberHome = (code: code, trunk: trunk);
+    } on PlatformException catch (e) {
+      debugPrint('numberHome: $e');
+    }
+  }
+
   /// The keypad's number grouped as it's typed ("0333 333"); digits and a leading + only.
   Future<String> formatAsYouType(String number) async =>
       await _methods.invokeMethod<String>('formatAsYouType', {'number': number}) ?? number;
+
+  /// The clipboard's text the first time this copy is seen, else null (`CallBridge.newClipboardText`).
+  Future<String?> newClipboardText() => _methods.invokeMethod<String>('newClipboardText');
 
   Future<void> setRingtone(String contactId, String? uri) =>
       _methods.invokeMethod('setRingtone', {'contactId': contactId, 'uri': uri});
@@ -211,7 +270,7 @@ class TelecomBridge {
   });
 
   /// Settings › Incoming call reminders and Answer/End calls (`CallPrefs.kt`, read by the call service):
-  /// `incomingStyle`, `vibrateAnswerEnd`, `speakerDefault`, `autoAnswer`, `autoAnswerDelay`.
+  /// `incomingStyle`, `answerInBanner`, `vibrateAnswerEnd`, `speakerDefault`, `autoAnswer`, `autoAnswerDelay`.
   /// Settings › Language: `system` or a language tag (`AppLanguage.kt`).
   /// SHA-256 (lowercase hex) of every certificate in this copy's signing history (`official_build.dart`).
   Future<List<String>?> signingCertHashes() => _methods.invokeListMethod<String>('signingCertHashes');
@@ -275,12 +334,20 @@ class TelecomBridge {
   // Call log
   /// Newest first, up to 500 calls. Throws [PlatformException] `NO_PERMISSION` without call-log access.
   Future<List<Map<Object?, Object?>>> getCallLog() async =>
-      await _data.invokeListMethod<Map<Object?, Object?>>('getCallLog') ?? const [];
+      await _callLog.invokeListMethod<Map<Object?, Object?>>('getCallLog') ?? const [];
 
   /// Every contact, sorted by name: `[id, displayName, first, middle, last, starred,
-  /// [[number, label, customLabel, isPrimary]], ["type|name"]]` (`ContactsSource.kt`).
+  /// [[number, label, customLabel, isPrimary]], ["type|name"], photoId, lastUpdated]` (`ContactsSource.kt`).
   Future<List<List<Object?>>> getContacts() async =>
       await _data.invokeListMethod<List<Object?>>('getContacts') ?? const [];
+
+  /// The saved contacts Android matches to [number] (as Telecom names a caller), as [getContacts] rows.
+  Future<List<List<Object?>>> lookupContacts(String number) async =>
+      await _data.invokeListMethod<List<Object?>>('lookupContacts', {'number': number}) ?? const [];
+
+  /// Contacts' thumbnails by photo row (`PHOTO_ID`), read at once (`ContactsSource.photos`).
+  Future<Map<int, Uint8List>> getPhotos(List<int> photoIds) async =>
+      await _methods.invokeMapMethod<int, Uint8List>('getPhotos', {'ids': photoIds}) ?? const {};
 
   Future<void> deleteCalls(List<int> ids) => _methods.invokeMethod('deleteCalls', {'ids': ids});
 

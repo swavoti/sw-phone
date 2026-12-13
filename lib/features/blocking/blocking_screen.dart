@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/contacts/contacts_repository.dart';
@@ -53,10 +54,10 @@ class _BlockingScreenState extends State<BlockingScreen> {
           OneUIGroupCard(
             items: [
               OneUIGroupItem(
-                leading: const Icon(Icons.warning_amber_rounded, color: OneUITheme.accentRed),
+                leading: Icon(Icons.warning_amber_rounded, color: context.palette.error),
                 title: l10n.blockingPaused,
                 subtitle: l10n.blockingPausedSubtitle,
-                subtitleColor: OneUITheme.accentRed,
+                subtitleColor: context.palette.error,
                 onTap: _repo.restoreScreening,
               ),
             ],
@@ -64,11 +65,9 @@ class _BlockingScreenState extends State<BlockingScreen> {
         OneUIGroupCard(
           items: [
             OneUIGroupItem(title: l10n.blockCalls, onTap: () => _push(const BlockCallsScreen())),
-            OneUIGroupItem(title: l10n.blockMessages, enabled: false),
           ],
         ),
         OneUIGroupCard(
-          margin: const EdgeInsets.only(bottom: 10),
           items: [
             OneUIGroupItem(
               title: l10n.blocklist,
@@ -83,13 +82,6 @@ class _BlockingScreenState extends State<BlockingScreen> {
               onTap: () => _push(const NumberListScreen(allow: true)),
             ),
           ],
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Text(
-            l10n.blockMessagesUnavailable,
-            style: TextStyle(fontSize: 13.5, height: 1.35, color: context.palette.textSecondary),
-          ),
         ),
       ],
     );
@@ -398,7 +390,7 @@ class _NumberListScreenState extends State<NumberListScreen> {
                       final selected = _live(entries);
                       return OneUISubpage.actionBar([
                         OneUIFloatingActionBarItem(
-                          icon: Icons.delete_outline_rounded,
+                          icon: CupertinoIcons.trash,
                           label: l10n.remove,
                           isEnabled: selected.isNotEmpty,
                           onTap: () => _remove(selected),

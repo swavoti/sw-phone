@@ -23,6 +23,7 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import com.syedarhamraza.dialer.telecom.BlockingPrefs
+import com.syedarhamraza.dialer.telecom.CallNotifications
 import com.syedarhamraza.dialer.telecom.CallLogSource
 import com.syedarhamraza.dialer.telecom.CallManager
 import com.syedarhamraza.dialer.telecom.ContactsSource
@@ -50,6 +51,9 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
     // Big reads answer from a background task queue: a result sent from the main thread is
     // encoded there, and a large contact list froze both engines for seconds.
     private val data = MethodChannel(messenger, DATA_CHANNEL, StandardMethodCodec.INSTANCE, messenger.makeBackgroundTaskQueue())
+    // The call log on a queue of its own: behind the contacts read (seconds with many contacts),
+    // Recents opened blank; until beta 7 each read had its own thread.
+    private val callLogData = MethodChannel(messenger, CALL_LOG_CHANNEL, StandardMethodCodec.INSTANCE, messenger.makeBackgroundTaskQueue())
     private val diagnostics = LagDiagnostics.attach(context, messenger, engineName)
     private val events = EventChannel(messenger, EVENT_CHANNEL)
     private var listener: (() -> Unit)? = null
@@ -60,9 +64,21 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
 
     private val callLogObserver = object : ContentObserver(main) {
         override fun onChange(selfChange: Boolean) {
-            methods.invokeMethod("onCallLogChanged", null)
+            val marked = seenMark
+            if (marked == null || android.os.SystemClock.uptimeMillis() > marked.second) {
+                return methods.invokeMethod("onCallLogChanged", null)
+            }
+            // Maybe only our own "seen" mark, which Recents doesn't show: re-reading the whole log for
+            // it took seconds on some phones. A call logged or deleted meanwhile changes the shape.
+            Thread {
+                val changed = runCatching { CallLogSource.shape(context) != marked.first }.getOrDefault(true)
+                if (changed) main.post { seenMark = null; methods.invokeMethod("onCallLogChanged", null) }
+            }.start()
         }
     }
+
+    /** The log's shape just after [CallLogSource.markMissedRead] marked calls seen, and until when it counts. */
+    @Volatile private var seenMark: Pair<Pair<Long, Int>, Long>? = null
     private var watchingCallLog = false
 
     /** Set by [MainActivity], which owns the activity result for the role request. */
@@ -87,6 +103,12 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
     /** Set by [MainActivity]: the system ringtone picker; the result is the picked URI, "" for Default, null if cancelled. */
     var ringtonePicker: ((String?, MethodChannel.Result) -> Unit)? = null
 
+    /** Set by [MainActivity]: the unlock prompt ([AppLock.authenticate]) with this title. */
+    var authenticator: ((String, MethodChannel.Result) -> Unit)? = null
+
+    /** Set by [MainActivity]: hides the app from the recents thumbnail while App lock is on. */
+    var secureSetter: ((Boolean) -> Unit)? = null
+
     /** A `tel:` number the app was opened with, handed to Flutter once. */
     var pendingDialNumber: String? = null
 
@@ -97,8 +119,10 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
     var pendingContactAction: Map<String, String?>? = null
 
     init {
+        com.syedarhamraza.dialer.telecom.NumberKey.attach(context)
         methods.setMethodCallHandler(this)
         data.setMethodCallHandler { call, result -> readData(call, result) }
+        callLogData.setMethodCallHandler { call, result -> readData(call, result) }
         events.setStreamHandler(this)
         watchCallLog()
         if (engineName == "main") NumberDisplay.preload(context.applicationContext)
@@ -116,6 +140,7 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
         if (watchingCallLog) context.contentResolver.unregisterContentObserver(callLogObserver)
         methods.setMethodCallHandler(null)
         data.setMethodCallHandler(null)
+        callLogData.setMethodCallHandler(null)
         events.setStreamHandler(null)
     }
 
@@ -172,8 +197,14 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
                 inBackground(result) { CallLogSource.delete(context, ids) }
             }
             "markMissedRead" -> inBackground(result) {
-                CallLogSource.markMissedRead(context)
+                // Set before marking: the change it fires can arrive before the update returns.
+                seenMark = CallLogSource.shape(context) to android.os.SystemClock.uptimeMillis() + 2_000
+                if (CallLogSource.markMissedRead(context) == 0) seenMark = null
                 MissedCallNotifier.cancel(context)
+            }
+            "getPhotos" -> inBackground(result) {
+                // Its own thread: behind the contacts or call-log read (seconds), avatars waited for it.
+                ContactsSource.photos(context, call.argument<List<Number>>("ids").orEmpty().map { it.toLong() })
             }
             "getState" -> result.success(CallManager.snapshot())
             "placeCall" -> placeCall(
@@ -189,17 +220,29 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
                 }
             }
             "getAppIcon" -> inBackground(result) { ContactExtras.appIcon(context, call.argument<String>("package")!!) }
-            "getSims" -> getSims(result)
+            // Telecom's binder can stall for seconds on realme: an ANR on the main thread.
+            "getSims" -> inBackground(result) { sims() }
             "showInCallScreen" -> {
                 context.getSystemService(TelecomManager::class.java).showInCallScreen(false)
                 result.success(null)
             }
             "getMessagingApps" -> inBackground(result) { ContactExtras.messagingApps(context, call.argument<String>("contactId")!!) }
             "getVideoApps" -> inBackground(result) { ContactExtras.videoApps(context, call.argument<String>("contactId")!!) }
+            "getChatAppsForNumber" -> inBackground(result) { ContactExtras.chatAppsForNumber(context, call.argument<String>("number")!!) }
+            "openChatByNumber" -> {
+                runCatching {
+                    ContactExtras.openChatByNumber(context, call.argument<String>("number")!!, call.argument<String>("pkg")!!) { opened ->
+                        result.success(opened)
+                    }
+                }.onFailure { result.error("NO_APP", it.message, null) }
+            }
             "openContactData" -> {
                 runCatching {
-                    ContactExtras.openData(context, call.argument<Number>("dataId")!!.toLong(), call.argument<String>("mimeType")!!)
-                }.onSuccess { result.success(null) }.onFailure { result.error("NO_APP", it.message, null) }
+                    ContactExtras.openData(
+                        context, call.argument<String>("contactId"), call.argument<Number>("dataId")?.toLong(),
+                        call.argument<String>("mimeType")!!,
+                    ) { opened -> result.success(opened) }
+                }.onFailure { result.error("NO_APP", it.message, null) }
             }
             "getRawContacts" -> inBackground(result) { ContactExtras.rawContacts(context, call.argument<String>("contactId")!!) }
             "getContactAccounts" -> inBackground(result) { ContactExtras.contactAccounts(context) }
@@ -231,6 +274,10 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
                     NumberDisplay.of(context, n).let { mapOf("formatted" to it?.formatted, "location" to it?.location) }
                 }
             }
+            "numberHome" -> result.success(
+                com.syedarhamraza.dialer.telecom.NumberKey.home()?.let { mapOf("code" to it.code, "trunk" to it.trunk) },
+            )
+            "newClipboardText" -> result.success(newClipboardText())
             "formatAsYouType" -> result.success(NumberDisplay.asYouType(context, call.argument<String>("number").orEmpty()))
             "setRingtone" -> inBackground(result) {
                 ContactExtras.setRingtone(context, call.argument<String>("contactId")!!, call.argument<String>("uri"))
@@ -238,6 +285,25 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
             "pickRingtone" -> ringtonePicker?.invoke(call.argument<String>("current"), result)
                 ?: result.error("NO_ACTIVITY", "Ringtones can only be picked from the main screen", null)
             "pickVcf" -> vcfPicker?.invoke(result)
+            "appLockAvailable" -> result.success(AppLock.available(context))
+            "authenticate" -> authenticator?.invoke(call.argument<String>("title")!!, result) ?: result.success(false)
+            "setSecure" -> {
+                secureSetter?.invoke(call.argument<Boolean>("on") == true)
+                result.success(null)
+            }
+            "expectingReturn" -> result.success(AppLock.expectReturn)
+            "vaultRead" -> inBackground(result) { com.syedarhamraza.dialer.telecom.Vault.read(context) }
+            "vaultAdd" -> inBackground(result) {
+                com.syedarhamraza.dialer.telecom.Vault.add(
+                    context, call.argument<String>("name").orEmpty(), call.argument<List<String>>("numbers").orEmpty(),
+                    call.argument<String>("vcard")!!,
+                )
+            }
+            "vaultRemove" -> inBackground(result) {
+                com.syedarhamraza.dialer.telecom.Vault.remove(
+                    context, call.argument<String>("id")!!, call.argument<Boolean>("restoreCalls") == true,
+                )
+            }
                 ?: result.error("NO_ACTIVITY", "Files can only be picked from the main screen", null)
             "exportSettings", "importSettings" -> settingsBackup?.invoke(call.method == "exportSettings", result)
                 ?: result.error("NO_ACTIVITY", "Files can only be picked from the main screen", null)
@@ -352,7 +418,8 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
                 call.argument<String>("body")?.let { intent.putExtra("sms_body", it) }
                 runCatching { context.startActivity(intent) }
                     .onSuccess { result.success(null) }
-                    .onFailure { result.error("NO_SMS_APP", it.message, null) }
+                    // A fixed message: errors can reach Crashlytics, and the intent names the number.
+                    .onFailure { result.error("NO_SMS_APP", "No app handles SENDTO", null) }
             }
             "playTone" -> {
                 // Off the main thread: the settings reads and ToneGenerator are binder calls, and the
@@ -431,10 +498,15 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
                     CallLogSource.query(context)
                 }
                 "getContacts" -> ContactsSource.query(context)
+                "lookupContacts" -> ContactsSource.lookup(context, call.argument<String>("number").orEmpty())
                 else -> return result.notImplemented()
             }
         }
-        val query = if (call.method == "getCallLog") "call_log_query" else "contacts_query"
+        val query = when (call.method) {
+            "getCallLog" -> "call_log_query"
+            "lookupContacts" -> "caller_query"
+            else -> "contacts_query"
+        }
         LagDiagnostics.operation(engineName, query, android.os.SystemClock.uptimeMillis() - start)
         outcome.fold(
             onSuccess = { result.success(it) },
@@ -540,7 +612,9 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
         return mapOf(
             "isDefaultDialer" to isDefaultDialer(),
             "notificationsEnabled" to notifications.areNotificationsEnabled(),
-            "fullScreenAllowed" to fullScreenAllowed(notifications),
+            "fullScreenAllowed" to CallNotifications.fullScreenAllowed(context),
+            "ringPopupAllowed" to CallNotifications.ringChannelPopsUp(context),
+            "xiaomiPopupsAllowed" to CallNotifications.xiaomiPopupsAllowed(context),
             "screensCalls" to roles.isRoleHeld(RoleManager.ROLE_CALL_SCREENING),
             // VIP calls leave Silent, which Android counts as a Do Not Disturb change.
             "dndAccess" to notifications.isNotificationPolicyAccessGranted,
@@ -549,20 +623,6 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
             "build" to info.longVersionCode,
             "sdk" to android.os.Build.VERSION.SDK_INT,
         )
-    }
-
-    /**
-     * Android 14+ lets users revoke full-screen intents; without them calls only show in the shade.
-     * vivo reports the permission granted but refuses it until its own switch is turned on, which
-     * sets the app op to allowed (it stays "default" until then), so on vivo that's what counts.
-     */
-    private fun fullScreenAllowed(notifications: android.app.NotificationManager): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < 34) return true
-        if (!notifications.canUseFullScreenIntent()) return false
-        if (!android.os.Build.MANUFACTURER.equals("vivo", ignoreCase = true)) return true
-        return context.getSystemService(android.app.AppOpsManager::class.java).unsafeCheckOpNoThrow(
-            "android:use_full_screen_intent", android.os.Process.myUid(), context.packageName,
-        ) == android.app.AppOpsManager.MODE_ALLOWED
     }
 
     /** Opens the system screen that fixes a [callHealth] problem, or a web page (`url:` prefix). */
@@ -624,9 +684,29 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
             page != null && page.startsWith("url:") -> android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(page.removePrefix("url:")))
             else -> android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
         }.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        val intents = if (page == "sim") simPages() else listOf(intent)
+        val intents = when (page) {
+            "sim" -> simPages()
+            // The ringing channel's own page (its Pop on screen switch), else the app's notifications.
+            "ringChannel" -> listOf(
+                android.content.Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pkg)
+                    .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CallNotifications.CHANNEL_INCOMING),
+                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, pkg),
+            )
+            // Xiaomi's Other permissions page for the app, else the app's info page that links to it.
+            "xiaomiPermissions" -> listOf(
+                android.content.Intent("miui.intent.action.APP_PERM_EDITOR")
+                    .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+                    .putExtra("extra_pkgname", pkg),
+                android.content.Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", pkg),
+                intent,
+            )
+            else -> listOf(intent)
+        }
         val opened = intents.any { runCatching { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
-        if (opened) result.success(null) else result.error("NO_ACTIVITY", page, null)
+        // A link (a contact's address, email or website) stays out of the message: errors can reach Crashlytics.
+        if (opened) result.success(null) else result.error("NO_ACTIVITY", if (page?.startsWith("url:") == true) "url" else page, null)
     }
 
     /**
@@ -663,9 +743,9 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
     }
 
     /** Call-capable SIMs, in slot order. `id` round-trips back to [placeCall] as `simId`. */
-    private fun getSims(result: MethodChannel.Result) {
+    private fun sims(): List<Map<String, Any?>> {
         if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-            return result.success(emptyList<Any>())
+            return emptyList()
         }
         val telecom = context.getSystemService(TelecomManager::class.java)
         val default = telecom.getDefaultOutgoingPhoneAccount("tel")
@@ -691,13 +771,27 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
                 "video" to (account?.hasCapabilities(android.telecom.PhoneAccount.CAPABILITY_VIDEO_CALLING) == true),
             )
         }
-        result.success(sims)
+        return sims
     }
 
     private fun simHandle(id: String): PhoneAccountHandle? {
         val component = ComponentName.unflattenFromString(id.substringBefore('|')) ?: return null
         return PhoneAccountHandle(component, id.substringAfter('|'))
     }
+
+    /**
+     * The clipboard's text, only the first time each copy is seen (by its timestamp, kept across
+     * launches), so Android 12+'s "pasted" toast shows once per copy. Null otherwise, or without focus.
+     */
+    private fun newClipboardText(): String? = runCatching {
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+        val description = clipboard.primaryClipDescription ?: return null
+        if (!description.hasMimeType("text/*")) return null
+        val prefs = context.getSharedPreferences("keypad_clipboard", Context.MODE_PRIVATE)
+        if (prefs.getLong("seen", 0) == description.timestamp) return null
+        prefs.edit().putLong("seen", description.timestamp).apply()
+        clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+    }.getOrNull()
 
     /**
      * `*#*#<digits>#*#*` goes to the app that registered it (Android allows this for the default
@@ -739,6 +833,7 @@ class CallBridge(private val context: Context, messenger: BinaryMessenger, priva
     companion object {
         const val METHOD_CHANNEL = "com.syedarhamraza.dialer/telecom"
         const val DATA_CHANNEL = "com.syedarhamraza.dialer/data"
+        const val CALL_LOG_CHANNEL = "com.syedarhamraza.dialer/call_log"
         const val EVENT_CHANNEL = "com.syedarhamraza.dialer/call_state"
         private const val TONE_VOLUME = 80
         private const val TONE_LENGTH_MS = 150

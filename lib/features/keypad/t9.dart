@@ -55,19 +55,19 @@ const _keys = {
   'z': '9',
 };
 
-/// Accented Latin letters fold to their base letter's key, and Cyrillic has its own phone
-/// keypad layout, both as AOSP Dialer's SmartDial maps do, so "Иван" and "José" are found
-/// whatever the app's language.
+/// Accented Latin letters fold to their base letter's key, and Cyrillic and Arabic have their own
+/// phone keypad layouts (Arabic: ETSI ES 202 130 table 65, hamza and alef forms on 3), as AOSP
+/// Dialer's SmartDial maps do, so "Иван", "José" and "محمد" are found whatever the app's language.
 final _foreignKeys = () {
   const groups = {
-    '2': 'àáâãäåāăąæçćĉċč' 'абвг',
-    '3': 'ďđèéêëēĕėęě' 'деёжз',
-    '4': 'ĝğġģĥħìíîïĩīĭįıİ' 'ийкл',
-    '5': 'ĵķĺļľŀł' 'мноп',
-    '6': 'ñńņňŉòóôõöøōŏőœ' 'рсту',
-    '7': 'ŕŗřśŝşšßș' 'фхцч',
-    '8': 'ţťŧțùúûüũūŭůűų' 'шщъы',
-    '9': 'ŵýÿŷźżž' 'ьэюя',
+    '2': 'àáâãäåāăąæçćĉċč' 'абвг' 'بتثة',
+    '3': 'ďđèéêëēĕėęě' 'деёжз' 'اأإآءؤئى',
+    '4': 'ĝğġģĥħìíîïĩīĭįıİ' 'ийкл' 'سشصض',
+    '5': 'ĵķĺļľŀł' 'мноп' 'دذرز',
+    '6': 'ñńņňŉòóôõöøōŏőœ' 'рсту' 'جحخ',
+    '7': 'ŕŗřśŝşšßș' 'фхцч' 'نهوي',
+    '8': 'ţťŧțùúûüũūŭůűų' 'шщъы' 'فقكلم',
+    '9': 'ŵýÿŷźżž' 'ьэюя' 'طظعغ',
   };
   return {
     for (final MapEntry(key: digit, value: letters) in groups.entries)
@@ -75,15 +75,35 @@ final _foreignKeys = () {
   };
 }();
 
-const _cyrillicKeys = {'2': 'АБВГ', '3': 'ДЕЖЗ', '4': 'ИЙКЛ', '5': 'МНОП', '6': 'РСТУ', '7': 'ФХЦЧ', '8': 'ШЩЪЫ', '9': 'ЬЭЮЯ'};
+// Arabic letters are kept apart by zero-width non-joiners, so a key shows letters, not a word.
+const _localKeys = {
+  'ru': {'2': 'АБВГ', '3': 'ДЕЖЗ', '4': 'ИЙКЛ', '5': 'МНОП', '6': 'РСТУ', '7': 'ФХЦЧ', '8': 'ШЩЪЫ', '9': 'ЬЭЮЯ'},
+  'ar': {
+    '2': 'ب\u200Cت\u200Cث',
+    '3': 'ا\u200Cء',
+    '4': 'س\u200Cش\u200Cص\u200Cض',
+    '5': 'د\u200Cذ\u200Cر\u200Cز',
+    '6': 'ج\u200Cح\u200Cخ',
+    '7': 'ن\u200Cه\u200Cو\u200Cي',
+    '8': 'ف\u200Cق\u200Cك\u200Cل\u200Cم',
+    '9': 'ط\u200Cظ\u200Cع\u200Cغ',
+  },
+};
 
-/// A key's printed letters: [latin], plus the Cyrillic ones when the app is in Russian, as
-/// Google's and Samsung's dialers print them (one line, so the key keeps its height).
-String keyLetters(String digit, String latin, String localeName) =>
-    localeName == 'ru' && _cyrillicKeys[digit] != null ? '$latin ${_cyrillicKeys[digit]}' : latin;
+/// Whether the keys print the language's own letters (and so offer Settings › Show ABC on keypad).
+bool hasLocalKeyLetters(String localeName) => _localKeys.containsKey(localeName);
 
-// Combining accents (a decomposed "é" is "e" + U+0301) belong to the letter before them.
-final _combining = RegExp('[̀-ͯ]');
+/// A key's printed letters: [latin], or in Russian and Arabic the language's own, after [latin]
+/// only when [showLatin] (Settings › Language › Show ABC on keypad; one line, so the key keeps its height).
+String keyLetters(String digit, String latin, String localeName, {bool showLatin = false}) =>
+    switch (_localKeys[localeName]?[digit]) {
+      final local? => showLatin ? '$latin $local' : local,
+      null => latin,
+    };
+
+// Combining accents (a decomposed "é" is "e" + U+0301) belong to the letter before them, as do
+// Arabic vowel marks and the tatweel stretch.
+final _combining = RegExp('[\u0300-\u036F\u0640\u064B-\u065F\u0670]');
 
 // Built once: these run per character of every contact on each keypad digit.
 final _digit = RegExp(r'[0-9]');

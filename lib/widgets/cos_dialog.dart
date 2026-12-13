@@ -1,9 +1,12 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../features/in_call/call_controls.dart';
 import '../theme/one_ui_theme.dart';
 import 'call_glass.dart';
+import '../app/layout.dart';
 import '../l10n/l10n.dart';
 
 /// One button of a [showCosActions] dialog.
@@ -111,12 +114,16 @@ Future<T?> showCosCard<T>(BuildContext context, WidgetBuilder content) {
     PageRouteBuilder<T>(
       opaque: false,
       barrierDismissible: true,
-      // ColorOS 17 dims a light page only lightly; the card's shadow lifts it.
-      barrierColor: identical(context.palette, OneUIPalette.light) ? const Color(0x4D000000) : Colors.black54,
+      // ColorOS 17 dims a light page only lightly; the card's shadow lifts it. Dark at full effects
+      // dims lightly too, or the frosted card would blur a near-black page and look solid.
+      barrierColor: !context.palette.isLight && OneUIEffectsController.instance.isFull
+          ? const Color(0x40000000)
+          : context.palette.mask,
       barrierLabel: context.l10n.dismiss,
       transitionDuration: const Duration(milliseconds: 400),
       reverseTransitionDuration: const Duration(milliseconds: 170),
-      pageBuilder: (context, animation, _) => _Frame(animation: animation, child: content(context)),
+      pageBuilder: (context, animation, _) =>
+          SettingsDirection.wrap(context, ModalRoute.of(context), _Frame(animation: animation, child: content(context))),
     ),
   );
 }
@@ -133,7 +140,10 @@ class _Frame extends StatelessWidget {
 
   /// ColorOS 17's alert card: light grey (white glass pills vanish on white) brightening toward
   /// the top, with a bright rim and a soft shadow; in dark, the card grey with a faint rim.
-  static ShapeDecoration _card(OneUIPalette palette) => identical(palette, OneUIPalette.lightFlat)
+  /// At full effects the card is see-through over a blur of the page ([frosted]), with no rim:
+  /// the blur marks its edge, as on the keypad sheet.
+  static ShapeDecoration _card(OneUIPalette palette, {bool frosted = false}) =>
+      identical(palette, OneUIPalette.lightFlat)
       ? ShapeDecoration(
           color: palette.card,
           shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(28))),
@@ -143,20 +153,25 @@ class _Frame extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [const Color(0xFFFAFAFC), palette.page],
+            colors: [
+              const Color(0xFFFAFAFC).withValues(alpha: frosted ? .6 : 1),
+              palette.page.withValues(alpha: frosted ? .6 : 1),
+            ],
           ),
-          shape: _shape.copyWith(side: const BorderSide(color: Colors.white)),
+          shape: frosted ? _shape : _shape.copyWith(side: const BorderSide(color: Colors.white)),
           shadows: OneUIPalette.lightMenuShadow,
         )
       : ShapeDecoration(
-          color: palette.card,
-          shape: _shape.copyWith(side: const BorderSide(color: Color(0x14FFFFFF), width: .8)),
+          color: frosted ? palette.card.withValues(alpha: .45) : palette.card,
+          shape: frosted ? _shape : _shape.copyWith(side: const BorderSide(color: Color(0x14FFFFFF), width: .8)),
         );
 
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
     final flat = _flat(context);
+    final fx = OneUIEffectsController.instance;
+    final frosted = !flat && fx.isFull;
     return Padding(
       // Rides above the keyboard while typing.
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -172,16 +187,40 @@ class _Frame extends StatelessWidget {
                 final closing = animation.status == AnimationStatus.reverse;
                 final scale = .9 + .1 * (closing ? Curves.easeIn.transform(v) : _spring.transform(v));
                 final fade = Curves.easeOut.transform(closing ? v : (v / .28).clamp(0.0, 1.0));
-                return Transform.scale(
+                final card = Transform.scale(
                   scale: scale,
                   alignment: Alignment.bottomCenter,
                   child: Opacity(opacity: fade, child: child),
                 );
+                // Dropped while the card is mostly faded, or it lingers as a blurred ghost on close.
+                if (!frosted || fade < .35) return card;
+                // The blur is laid out at the card's scaled size rather than under its Transform
+                // (a backdrop read under an animated Transform costs tens of ms a frame on Adreno),
+                // at one fixed sigma, so its filter never changes.
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: FractionallySizedBox(
+                          widthFactor: scale,
+                          heightFactor: scale,
+                          child: ClipRSuperellipse(
+                            borderRadius: BorderRadius.all(Radius.circular(_radius * scale)),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: fx.blurSigma, sigmaY: fx.blurSigma),
+                              child: const SizedBox.expand(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    card,
+                  ],
+                );
               },
-              // No blur of its own: a backdrop read under the open spring's scale costs tens of ms
-              // a frame on Adreno. The glass is on the buttons.
               child: DecoratedBox(
-                decoration: _card(context.palette),
+                decoration: _card(context.palette, frosted: frosted),
                 child: Material(
                   type: MaterialType.transparency,
                   child: Padding(padding: EdgeInsets.fromLTRB(20, flat ? 28 : 30, 20, 20), child: child),
@@ -249,13 +288,21 @@ class CosPill extends StatelessWidget {
         child: SizedBox(
           width: double.infinity,
           height: 52,
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w600,
-                color: destructive ? OneUITheme.accentRed : context.palette.textPrimary,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            // A long label (side by side, or translated) shrinks to one line rather than clipping.
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w600,
+                    color: destructive ? context.palette.error : context.palette.textPrimary,
+                  ),
+                ),
               ),
             ),
           ),

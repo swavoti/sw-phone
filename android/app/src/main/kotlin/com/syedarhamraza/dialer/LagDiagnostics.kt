@@ -1,6 +1,7 @@
 package com.syedarhamraza.dialer
 
 import android.content.Context
+import com.syedarhamraza.dialer.telecom.CapsuleTrace
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Debug
@@ -54,7 +55,7 @@ internal object LagDiagnostics {
     }
 
     private val actions = setOf("keypad", "backspace", "tab_calls", "tab_contacts", "contacts_load",
-        "call_log_load", "call_log_query", "contacts_query", "playTone", "stopTone", "answer", "reject", "hangUp",
+        "call_log_load", "call_log_query", "contacts_query", "caller_query", "playTone", "stopTone", "answer", "reject", "hangUp",
         "hold", "unhold", "playDtmf", "stopDtmf", "merge", "swap")
     private val categories = setOf("SevereFrameDelay", "NativeMainStall", "DartStall", "RenderStall", "InputStall", "UserReportedLag")
 
@@ -76,6 +77,11 @@ internal object LagDiagnostics {
                         val state = engines.getOrPut(engine) { Engine() }
                         val now = SystemClock.uptimeMillis()
                         when (call.method) {
+                            // Before diagnostics register too: main() marks its steps first thing.
+                            "startup" -> {
+                                StartupTrace.markFromDart(call.argument<String>("step"), call.argument<Number>("at")?.toLong())
+                                result.success(null)
+                            }
                             "register" -> {
                                 state.enabled = call.argument<Boolean>("enabled") == true
                                 state.beat = now
@@ -250,6 +256,9 @@ internal object LagDiagnostics {
             .put("soc", if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE)
             .put("android", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT)
             .put("mainHeartbeatAgeMs", now - mainBeat).put("dartHeartbeatAgeMs", now - state.beat)
+        if (engine == "main") payload.put("startup", StartupTrace.json())
+        payload.put("capsule", CapsuleTrace.json(context))
+        if (category == "UserReportedLag") payload.put("lastCall", com.syedarhamraza.dialer.telecom.CallOpenTrace.last())
         if (category == "NativeMainStall") payload.put("mainStack",
             Looper.getMainLooper().thread.stackTrace.take(64).joinToString("\n"))
         store?.add(PendingDiagnostic(id, at, payload.toString()), at) ?: return null

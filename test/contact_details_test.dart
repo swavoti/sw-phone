@@ -80,6 +80,7 @@ void main() {
             },
           ],
           'getSims' => [],
+          'openContactData' => true,
           _ => null,
         };
       },
@@ -108,6 +109,7 @@ void main() {
             },
           ],
           'getSims' => [],
+          'openContactData' => true,
           _ => null,
         };
       },
@@ -119,6 +121,32 @@ void main() {
     await tester.tap(find.text('Telegram'));
     await tester.pumpAndSettle();
     expect(opened.where((c) => c.method == 'openContactData').single.arguments['dataId'], 2);
+  });
+
+  testWidgets('a WhatsApp chat without a contact row still opens, by the contact', (tester) async {
+    final opened = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('com.syedarhamraza.dialer/telecom'),
+      (call) async {
+        opened.add(call);
+        return switch (call.method) {
+          'getMessagingApps' => [
+            {'label': 'WhatsApp', 'dataId': null, 'mimeType': 'vnd.android.cursor.item/vnd.com.whatsapp.profile'},
+          ],
+          'getSims' => [],
+          'openContactData' => true,
+          _ => null,
+        };
+      },
+    );
+    tester.view.physicalSize = const Size(1260, 3600); // tall enough for the apps card
+    addTearDown(tester.view.reset);
+    await pump(tester);
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pump();
+    final args = opened.where((c) => c.method == 'openContactData').single.arguments as Map;
+    expect(args['contactId'], '7');
+    expect(args['dataId'], isNull);
   });
 
   testWidgets('lists the latest three calls with View all', (tester) async {

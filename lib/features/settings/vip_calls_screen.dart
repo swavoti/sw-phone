@@ -83,10 +83,10 @@ class _VipCallsScreenState extends State<VipCallsScreen> with WidgetsBindingObse
             switchRow(l10n.vipRing, _on, _setOn, subtitle: l10n.vipRingSubtitle),
             if (_on.value && !_ready)
               OneUIGroupItem(
-                leading: const Icon(Icons.warning_amber_rounded, color: OneUITheme.accentRed),
+                leading: Icon(Icons.warning_amber_rounded, color: context.palette.error),
                 title: l10n.vipNeedsAccess,
                 subtitle: l10n.vipNeedsAccessSubtitle,
-                subtitleColor: OneUITheme.accentRed,
+                subtitleColor: context.palette.error,
                 value: l10n.fix,
                 onTap: _fix,
               ),
@@ -101,7 +101,9 @@ class _VipCallsScreenState extends State<VipCallsScreen> with WidgetsBindingObse
             OneUIGroupItem(
               title: l10n.vipContacts,
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => RecordContactsScreen(prefKey: 'vipContacts', title: l10n.vipContacts)),
+                MaterialPageRoute<void>(
+                  builder: (_) => RecordContactsScreen(prefKey: 'vipContacts', title: l10n.vipContacts),
+                ),
               ),
             ),
           ],

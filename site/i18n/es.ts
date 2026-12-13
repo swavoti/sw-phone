@@ -318,7 +318,7 @@ export const es: Dict = {
         blocks: [
           {
             ul: [
-              "**One Dialer dice que la grabación está en pausa, o el servicio no se está ejecutando:** el teléfono se reinició sin Wi-Fi, o se desactivaron las Opciones para desarrolladores. Conéctate a una Wi-Fi e inicia el servicio en One Recorder. Hasta que se ejecute, no se pueden grabar llamadas.",
+              "**One Dialer dice que la grabación está en pausa, o el servicio no se está ejecutando:** el teléfono se reinició sin Wi-Fi, o se desactivaron las Opciones para desarrolladores. Conéctate a una Wi-Fi e inicia el servicio en One Recorder. Hasta que se ejecute, no se pueden grabar llamadas. ¿No hay Wi-Fi cerca? Activa la depuración USB, conecta un ordenador por USB, ejecuta en él `adb tcpip 5555`, luego toca **Iniciar desde un ordenador** en One Recorder y permite la depuración. Dura hasta que el teléfono se reinicie. Mientras tanto, otros dispositivos en la misma Wi-Fi pueden pedir conectarse, así que permite la depuración solo si la iniciaste tú.",
               "**No se acepta el código de vinculación:** deja abierto el cuadro de vinculación mientras escribes el código, en la misma red Wi-Fi. Si sigue fallando, cierra el cuadro, vuelve a abrirlo para un código nuevo e inténtalo otra vez.",
               "**La grabación solo tiene una voz, o nada:** algunos teléfonos pierden una parte en las llamadas por Wi-Fi, y unos pocos no permiten grabar la línea en absoluto. Prueba la misma llamada por la red móvil.",
               "**One Dialer dice que no se están grabando las llamadas:** la grabación automática está activada pero One Recorder no está listo. Ábrelo y arregla cualquier fila que no esté Lista, normalmente el servicio.",

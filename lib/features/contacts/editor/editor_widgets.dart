@@ -103,7 +103,7 @@ class EditorField extends StatelessWidget {
       minLines: 1,
       textCapitalization: capitalization,
       style: TextStyle(fontSize: 18, color: context.palette.textPrimary),
-      cursorColor: OneUITheme.accentGreen,
+      cursorColor: context.palette.accent,
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(fontSize: 18, color: context.palette.textTertiary),
@@ -185,7 +185,7 @@ class RemoveButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip ?? context.l10n.remove,
       onPressed: onPressed,
-      icon: const Icon(Icons.remove_circle_rounded, size: 22, color: OneUITheme.accentRed),
+      icon: Icon(Icons.remove_circle_rounded, size: 22, color: context.palette.error),
     );
   }
 }
@@ -228,7 +228,7 @@ class AddRow extends StatelessWidget {
       customBorder: SquircleBorder(borderRadius: BorderRadius.circular(16)),
       child: EditorRow(
         icon: Icons.add_rounded,
-        iconColor: OneUITheme.accentGreen,
+        iconColor: context.palette.accent,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Text(label, style: TextStyle(fontSize: 18, color: context.palette.textTertiary)),

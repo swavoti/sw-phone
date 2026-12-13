@@ -123,6 +123,7 @@ object CallLogSource {
     /** Newest first. `simId` matches the ids `CallBridge.getSims` returns. */
     fun query(context: Context): List<Map<String, Any?>> {
         fixBlocked(context)
+        Vault.sweepCallLog(context)
         val args = Bundle().apply {
             putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(Calls.DATE))
             putInt(
@@ -189,13 +190,19 @@ object CallLogSource {
         )
     }
 
-    /** Marks missed calls as seen, like opening Recents does in Samsung's dialer. */
-    fun markMissedRead(context: Context) {
+    /** The log's newest row and row count: what a call being logged or deleted changes. */
+    fun shape(context: Context): Pair<Long, Int> =
+        context.contentResolver.query(readUri, arrayOf(Calls._ID), null, null, "${Calls._ID} DESC")?.use { c ->
+            (if (c.moveToFirst()) c.getLong(0) else 0L) to c.count
+        } ?: (0L to 0)
+
+    /** Marks missed calls as seen, like opening Recents does in Samsung's dialer; how many it marked. */
+    fun markMissedRead(context: Context): Int {
         val values = ContentValues().apply {
             put(Calls.NEW, 0)
             put(Calls.IS_READ, 1)
         }
-        context.contentResolver.update(
+        return context.contentResolver.update(
             Calls.CONTENT_URI, values, "${Calls.TYPE} = ? AND ${Calls.NEW} = 1", arrayOf(Calls.MISSED_TYPE.toString()),
         )
     }
@@ -203,6 +210,7 @@ object CallLogSource {
     /** Unseen missed calls, newest first: (number, cached name) pairs. */
     fun unseenMissed(context: Context): List<Triple<String, String?, Long>> {
         fixBlocked(context)
+        Vault.sweepCallLog(context)
         val out = mutableListOf<Triple<String, String?, Long>>()
         context.contentResolver.query(
             readUri,

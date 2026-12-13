@@ -114,7 +114,7 @@ class OneUIFloatingModal extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   message,
-                  style: const TextStyle(fontSize: 15.5, color: Color(0xFFC4C4CA), height: 1.35, letterSpacing: -0.2),
+                  style: TextStyle(fontSize: 15.5, color: context.palette.textSecondary, height: 1.35, letterSpacing: -0.2),
                 ),
               ],
 
@@ -265,7 +265,7 @@ class _OneUIFloatingTextInputModalState extends State<_OneUIFloatingTextInputMod
             const SizedBox(height: 12),
             Text(
               widget.message!,
-              style: const TextStyle(fontSize: 15.5, color: Color(0xFFC4C4CA), height: 1.35, letterSpacing: -0.2),
+              style: TextStyle(fontSize: 15.5, color: context.palette.textSecondary, height: 1.35, letterSpacing: -0.2),
             ),
           ],
           const SizedBox(height: 16),

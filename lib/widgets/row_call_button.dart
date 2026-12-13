@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/prefs/dialer_prefs.dart';
-import '../features/in_call/call_controls.dart' show answerGreen;
 import '../l10n/l10n.dart';
 import '../theme/one_ui_theme.dart';
 import 'call_glyph.dart';
@@ -27,11 +26,12 @@ class RowCallButton extends StatelessWidget {
         return IconButton(
           tooltip: l10n.call,
           onPressed: onPressed,
-          icon: const CallGlyph(Icons.call_rounded, size: 24, color: answerGreen),
+          icon: CallGlyph(Icons.call_rounded, size: 24, color: context.palette.green),
         );
       }
       final lit = style == 'lit';
-      final lightGreen = Color.lerp(answerGreen, Colors.white, context.palette.isLight ? 0 : .25)!;
+      final green = context.palette.green;
+      final lightGreen = Color.lerp(green, Colors.white, context.palette.isLight ? 0 : .25)!;
       return Semantics(
         button: true,
         enabled: onPressed != null,
@@ -47,7 +47,7 @@ class RowCallButton extends StatelessWidget {
               child: PressGlow(
                 child: DecoratedBox(
                   decoration: ShapeDecoration(
-                    color: lit ? answerGreen : answerGreen.withValues(alpha: .2),
+                    color: lit ? green : green.withValues(alpha: .2),
                     shape: const CircleBorder(),
                   ),
                   child: Material(

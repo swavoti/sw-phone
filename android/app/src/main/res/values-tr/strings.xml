@@ -8,6 +8,8 @@
     <string name="conference_call">Konferans araması</string>
     <string name="unknown_caller">Bilinmeyen arayan</string>
     <string name="announce_calling">%1$s arıyor</string>
+    <!-- Not shown: this file's language code (en, it, de...), so the call announcement picks a voice that speaks it. -->
+    <string name="tts_language">tr</string>
     <string name="incoming_call">Gelen arama</string>
     <string name="island_incoming">Gelen</string>
     <string name="decline">Reddet</string>
@@ -20,6 +22,7 @@
     <string name="speaker">Hoparlör</string>
     <string name="speaker_off">Hoparlör kapalı</string>
     <string name="missed_call">Cevapsız arama</string>
+    <string name="private_contact">Özel kişi</string>
     <plurals name="missed_calls">
         <item quantity="one">%d cevapsız arama</item>
         <item quantity="other">%d cevapsız arama</item>

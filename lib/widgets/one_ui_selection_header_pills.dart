@@ -63,9 +63,9 @@ class OneUISelectionCountPill extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: allSelected ? const Color(0xFF2C69FF) : Colors.transparent,
+                  color: allSelected ? context.palette.accent : Colors.transparent,
                   border: Border.all(
-                    color: allSelected ? const Color(0xFF2C69FF) : context.palette.textPrimary.withValues(alpha: 0.55),
+                    color: allSelected ? context.palette.accent : context.palette.textPrimary.withValues(alpha: 0.55),
                     width: 2.0,
                   ),
                 ),

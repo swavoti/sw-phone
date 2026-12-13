@@ -70,13 +70,13 @@ class _QuickRepliesScreenState extends State<QuickRepliesScreen> {
                   onTap: () => _edit(i),
                   trailing: IconButton(
                     tooltip: context.l10n.delete,
-                    icon: const Icon(Icons.remove_circle_outline_rounded, color: OneUITheme.accentRed),
+                    icon: Icon(Icons.remove_circle_outline_rounded, color: context.palette.error),
                     onPressed: replies.length == 1 ? null : () => _save([...replies]..removeAt(i)),
                   ),
                 ),
               if (replies.length < QuickRepliesScreen.max)
                 OneUIGroupItem(
-                  leading: const Icon(Icons.add_rounded, color: OneUITheme.accentBlue),
+                  leading: Icon(Icons.add_rounded, color: context.palette.accent),
                   title: context.l10n.addMessage,
                   onTap: () => _edit(null),
                   trailing: const SizedBox.shrink(),

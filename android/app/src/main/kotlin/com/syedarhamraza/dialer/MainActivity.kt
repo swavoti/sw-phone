@@ -9,12 +9,14 @@ import androidx.core.view.WindowCompat
 import com.syedarhamraza.dialer.telecom.CallManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        ContactExtras.front = java.lang.ref.WeakReference(this)
         LagDiagnostics.foreground("main", true)
         // Again on each resume: OPPO resets it, and the user may have changed it in Settings.
         HighRefresh.apply(this)
@@ -44,15 +46,94 @@ class MainActivity : FlutterActivity() {
     private var backUpAfterFolder = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        StartupTrace.begin(newEngine = !MainEngine.running)
         super.onCreate(savedInstanceState)
         // Android 15 forces edge-to-edge for SDK 35; opting in on older versions too keeps them the same.
         WindowCompat.enableEdgeToEdge(window)
+        if (android.os.Build.VERSION.SDK_INT >= 31) holdSplash()
         Thread { AppIcons.repair(applicationContext) }.start()
     }
 
+    /** Android 12+'s launch screen while it waits for Flutter's first frame (a SplashScreenView). */
+    private var splash: android.view.View? = null
+    private var flutterShown = false
+
+    private val uiShown = object : FlutterUiDisplayListener {
+        override fun onFlutterUiDisplayed() {
+            flutterShown = true
+            StartupTrace.mark("first_frame_shown")
+            releaseSplash()
+        }
+
+        override fun onFlutterUiNoLongerDisplayed() = Unit
+    }
+
+    /**
+     * Keeps the launch screen up until Flutter has drawn. Android should wait for the window's first
+     * draw anyway, but vivo's Funtouch OS dropped it after half a second and showed the black window
+     * for the rest of a cold start; ColorOS waits. Never held past [SPLASH_LIMIT_MS].
+     */
+    @androidx.annotation.RequiresApi(31)
+    private fun holdSplash() {
+        if (!windowDrawn) {
+            val decor = window.decorView
+            decor.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
+                override fun onDraw() {
+                    if (windowDrawn) return
+                    windowDrawn = true
+                    // After this draw, where Android takes the launch screen over; a listener can't remove itself inside onDraw.
+                    decor.post {
+                        decor.viewTreeObserver.removeOnDrawListener(this)
+                        if (releaseWanted) releaseSplash()
+                    }
+                }
+            })
+        }
+        splashScreen.setOnExitAnimationListener { view ->
+            StartupTrace.mark("splash_exit")
+            splash = view
+            if (flutterShown) releaseSplash() else view.postDelayed(::releaseSplash, SPLASH_LIMIT_MS)
+        }
+    }
+
+    /**
+     * Android 12 and 13 hand the launch screen over on the window's first draw: removing it before
+     * then crashed inside Android (OPPO, LAVA). From Android 14 there's no handover.
+     */
+    private var windowDrawn = android.os.Build.VERSION.SDK_INT >= 34
+    private var releaseWanted = false
+
+    private fun releaseSplash() {
+        if (!windowDrawn) {
+            releaseWanted = true
+            return
+        }
+        val view = splash ?: return
+        splash = null
+        StartupTrace.mark("splash_removed")
+        if (android.os.Build.VERSION.SDK_INT >= 31) (view as android.window.SplashScreenView).remove()
+    }
+
+    /** Whether this activity attached to an engine that was already running (a warm start). */
+    private var reusedEngine = false
+
+    override fun provideFlutterEngine(context: Context): FlutterEngine {
+        reusedEngine = MainEngine.running
+        return MainEngine.ensure(context)
+    }
+
+    override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    /** Dart leaving the app (the lock screen's Back, the root page's Back before Android 13) keeps it in memory. */
+    override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        bridge = CallBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger).also {
+        MainEngine.attached = true
+        flutterEngine.renderer.addIsDisplayingFlutterUiListener(uiShown)
+        // The window is new even when the engine isn't: App lock's recents cover goes on again.
+        if (AppLock.secure) AppLock.setSecure(this, true)
+        bridge = MainEngine.bridge?.also {
             it.roleRequester = ::requestRole
             it.photoPicker = ::pickPhoto
             it.photoTaker = ::takePhoto
@@ -64,20 +145,45 @@ class MainActivity : FlutterActivity() {
             it.settingsBackup = ::settingsBackup
             it.backupFolderChooser = { result -> chooseBackupFolder(result, backUp = false) }
             it.ringtonePicker = ::pickRingtone
-            it.pendingDialNumber = dialNumberFrom(intent)
-            it.pendingOpenRecents = intent.getBooleanExtra(EXTRA_OPEN_RECENTS, false)
-            it.pendingContactAction = contactActionFrom(intent)
+            it.authenticator = { title, result -> AppLock.authenticate(this, title) { ok -> result.success(ok) } }
+            it.secureSetter = { on -> AppLock.setSecure(this, on) }
+            if (reusedEngine) {
+                // Dart read its launch intent long ago: hand this one over like a new intent.
+                deliver(intent)
+            } else {
+                it.pendingDialNumber = dialNumberFrom(intent)
+                it.pendingOpenRecents = intent.getBooleanExtra(EXTRA_OPEN_RECENTS, false)
+                it.pendingContactAction = contactActionFrom(intent)
+            }
         }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        bridge?.dispose()
+        flutterEngine.renderer.removeIsDisplayingFlutterUiListener(uiShown)
+        // The engine and its bridge outlive this activity; only the hooks that need it go.
+        bridge?.apply {
+            roleRequester = null
+            photoPicker = null
+            photoTaker = null
+            vcfPicker = null
+            splashIcon = null
+            settingsBackup = null
+            backupFolderChooser = null
+            ringtonePicker = null
+            authenticator = null
+            secureSetter = null
+        }
         bridge = null
+        MainEngine.attached = false
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        deliver(intent)
+    }
+
+    private fun deliver(intent: Intent) {
         dialNumberFrom(intent)?.let { bridge?.sendDialNumber(it) }
         if (intent.getBooleanExtra(EXTRA_OPEN_RECENTS, false)) bridge?.sendOpenRecents()
         contactActionFrom(intent)?.let { bridge?.sendContactAction(it) }
@@ -158,8 +264,11 @@ class MainActivity : FlutterActivity() {
      * which would otherwise answer the same call twice ("Reply already submitted").
      */
     private fun launch(intent: Intent, code: Int, result: MethodChannel.Result, forget: () -> Unit) {
+        // A picker isn't leaving the app: App lock doesn't lock on the way back.
+        AppLock.expectReturn = true
         @Suppress("DEPRECATION") // FlutterActivity is not a ComponentActivity, so no ActivityResult API
         runCatching { startActivityForResult(intent, code) }.onFailure {
+            AppLock.expectReturn = false
             forget()
             result.error("NO_ACTIVITY", it.message, null)
         }
@@ -206,6 +315,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        AppLock.expectReturn = false
         if (requestCode == REQUEST_BACKUP_FOLDER) {
             val result = pendingFolderResult ?: return
             pendingFolderResult = null
@@ -374,6 +484,7 @@ class MainActivity : FlutterActivity() {
         private const val REQUEST_BACKUP_FOLDER = 1006
         private const val REQUEST_IMPORT = 1007
         private const val EXTRA_OPEN_RECENTS = "open_recents"
+        private const val SPLASH_LIMIT_MS = 3_000L
 
         fun openRecentsIntent(context: Context): Intent =
             Intent(context, MainActivity::class.java)

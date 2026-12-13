@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' show Timeline;
+import 'dart:math' show Random;
 import 'dart:ui';
 
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -10,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
-import '../../theme/one_ui_effects.dart';
 import '../prefs/dialer_prefs.dart';
 import 'lag_metrics.dart';
 
@@ -49,14 +49,17 @@ class LagDiagnostics with WidgetsBindingObserver {
     MethodChannel? channel,
     Future<void> Function(Map<String, dynamic>)? upload,
     int Function()? monotonicMicros,
+    bool Function()? sample,
   }) : _channel = channel ?? const MethodChannel('com.syedarhamraza.dialer/diagnostics'),
        _upload = upload ?? uploadToFirebase,
+       _sample = sample ?? (() => Random().nextInt(20) == 0),
        // FrameTiming timestamps use the engine's monotonic clock, the same one as Timeline.now.
        _nowUs = monotonicMicros ?? (() => Timeline.now);
 
   static final instance = LagDiagnostics();
   final MethodChannel _channel;
   final Future<void> Function(Map<String, dynamic>) _upload;
+  final bool Function() _sample;
   final int Function() _nowUs;
   final _windows = <_ActionWindow>[];
   Map<String, Object>? _shellSummary;
@@ -74,7 +77,6 @@ class LagDiagnostics with WidgetsBindingObserver {
   int _lastFrameAt = 0;
   int? _framePendingSince;
   Timer? _timer;
-  String _engine = 'main';
   String _screen = 'calls';
   String _tab = 'calls';
   int _routeDepth = 0;
@@ -89,11 +91,26 @@ class LagDiagnostics with WidgetsBindingObserver {
     }
   }
 
+  /// Marks a step of this launch in `StartupTrace.kt`, which lag reports carry. Not gated on
+  /// [start]: `main()` marks its steps before Firebase is up. [atMicros] is `Timeline.now`'s clock.
+  static void startup(String step, [int? atMicros]) =>
+      unawaited(instance._invoke<void>('startup', {'step': step, 'at': (atMicros ?? Timeline.now) ~/ 1000}));
+
+  /// Marks when the first frame was built and when the GPU finished drawing it.
+  static void traceFirstFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => startup('first_frame_built'));
+    late final TimingsCallback first;
+    first = (timings) {
+      WidgetsBinding.instance.removeTimingsCallback(first);
+      startup('first_frame_rastered', timings.first.timestampInMicroseconds(FramePhase.rasterFinish));
+    };
+    WidgetsBinding.instance.addTimingsCallback(first);
+  }
+
   Future<void> start({required String engine, required bool enabled}) async {
     if (_enabled || !enabled) return;
     _enabled = await _invoke<bool>('register', {'enabled': true}) == true;
     if (!_enabled) return;
-    _engine = engine;
     _screen = engine == 'in_call' ? 'in_call' : 'calls';
     _tab = _screen;
     WidgetsBinding.instance.addObserver(this);
@@ -230,8 +247,6 @@ class LagDiagnostics with WidgetsBindingObserver {
       }
     }
     final severe = severeCount > 0;
-    // The call screen has its own level; only the main app's steps down.
-    if (_engine == 'main') OneUIEffectsController.instance.severeFrames(severeCount);
     if (severe && _clock.elapsedMilliseconds - _lastAutomatic >= 600000) {
       _lastAutomatic = _clock.elapsedMilliseconds;
       _summary = metrics.summary();
@@ -270,7 +285,9 @@ class LagDiagnostics with WidgetsBindingObserver {
         final id = row['id'];
         try {
           final payload = jsonDecode(row['payload'] as String) as Map<String, dynamic>;
-          await _upload(payload);
+          // Automatic reports go 1 in 20: at full rate they were most of Crashlytics' events and hid
+          // real crashes. One the user sends from Help & feedback always goes.
+          if (payload['category'] == 'UserReportedLag' || _sample()) await _upload(payload);
           await _invoke<void>('ack', {'id': id});
         } catch (_) {
           await _invoke<void>('release', {'id': id});

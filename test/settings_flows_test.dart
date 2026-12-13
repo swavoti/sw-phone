@@ -7,9 +7,12 @@ import 'package:dialer/features/settings/call_recording_screen.dart';
 import 'package:dialer/features/settings/dialing_settings_screen.dart';
 import 'package:dialer/features/settings/display_settings_screen.dart';
 import 'package:dialer/features/settings/glass_settings_screen.dart';
+import 'package:dialer/features/settings/settings_screen.dart';
 import 'package:dialer/features/settings/quick_replies_screen.dart';
 import 'package:dialer/features/settings/settings_search.dart';
 import 'package:dialer/theme/one_ui_theme.dart';
+import 'package:dialer/features/search/search_screen.dart';
+import 'package:dialer/widgets/call_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -274,6 +277,27 @@ void main() {
     await tester.enterText(find.byType(TextField), 'zzzz');
     await tester.pumpAndSettle();
     expect(find.text('No results found'), findsOneWidget);
+  });
+
+  testWidgets('settings search grows out of the header search button and back into it', (tester) async {
+    await open(tester, const SettingsScreen());
+    final button = tester.getRect(find.byType(SearchMorphSource));
+    await tester.tap(find.byTooltip('Search settings'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    final field = find.descendant(of: find.byType(SearchScreen), matching: find.byType(CallGlass)).first;
+    final mid = tester.getRect(field).width;
+    await tester.pumpAndSettle();
+    expect(mid, inExclusiveRange(button.width, tester.getRect(field).width));
+    expect(tester.getRect(field).left, closeTo(16, .01));
+    await tester.enterText(find.byType(TextField), 'flash');
+    await tester.pumpAndSettle();
+    expect(find.text('Flash notification'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchScreen), findsNothing);
+    expect(tester.getRect(find.byType(SearchMorphSource)), button);
   });
 
   testWidgets('every settings search entry opens', (tester) async {

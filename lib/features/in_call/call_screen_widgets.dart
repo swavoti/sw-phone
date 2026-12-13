@@ -373,15 +373,18 @@ abstract final class CallerLookup {
   static CallSnapshot? latest;
 
   static void start() {
-    final repo = ContactsRepository.instance..ignoreChanges = true;
-    // Caller lookup must not prevent answering if a contacts provider is unavailable.
-    repo.start().catchError((Object _) {});
+    // Only the callers, never the whole contact list: reading it (seconds on big lists) competed
+    // with the ringing screen. A failed lookup just shows the number.
+    final repo = ContactsRepository.instance;
     final backgrounds = CallBackgrounds.instance;
+    // Read now, not when the first call shows: the engine starts as a call arrives.
+    backgrounds.load('all').catchError((Object _) {});
     void prefetch() {
       final calls = latest?.calls ?? const <CallInfo>[];
       if (calls.isNotEmpty) backgrounds.load('all');
       for (final call in calls) {
         if (call.isPrivate || call.isConference) continue;
+        repo.lookUp(call.number ?? ''); // once per number; its answer calls prefetch again
         if (repo.contactFor(call.number ?? '') case final contact?) {
           repo.thumbnail(contact.id);
           // The header loads the full photo anyway; the backdrop shares it.
@@ -395,6 +398,7 @@ abstract final class CallerLookup {
     TelecomBridge.instance.callState.listen((s) {
       latest = s;
       if (s.calls.isEmpty) {
+        repo.forgetCallers();
         repo.forgetPhotos();
         backgrounds.forgetPhotos();
       }
@@ -486,9 +490,11 @@ class CallHeader extends StatelessWidget {
           !call.isConference &&
           !(contact != null && DialerPrefs.instance.hideContactNumbers.value))
         shownNumber,
-      ?call.location,
+      if (DialerPrefs.instance.callDetails.value) ?call.location,
     ];
-    final subtitleStyle = TextStyle(fontSize: 16, color: Colors.white.withValues(alpha: .72));
+    // ColorOS: the number at 90%, the city at 60%.
+    final numberStyle = TextStyle(fontSize: 16, color: Colors.white.withValues(alpha: .9));
+    final locationStyle = TextStyle(fontSize: 16, color: Colors.white.withValues(alpha: .6));
     final held = call.state == CallState.holding;
     final ended = call.state == CallState.disconnected || call.state == CallState.disconnecting;
     // Just the photo, as on ColorOS: no ring and no ripple.
@@ -530,7 +536,7 @@ class CallHeader extends StatelessWidget {
                     textAlign: textAlign,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: subtitleStyle,
+                    style: subtitle == call.location ? locationStyle : numberStyle,
                   ),
                 ),
               ],
@@ -733,22 +739,28 @@ class _CallStatusState extends State<CallStatus> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final call = widget.call;
-    final text = switch (call.state) {
-      CallState.active when call.connectTime != null => _format(DateTime.now().difference(call.connectTime!)),
-      CallState.active => context.l10n.connected,
-      CallState.dialing ||
-      CallState.connecting ||
-      CallState.newCall ||
-      CallState.selectPhoneAccount => context.l10n.calling,
-      CallState.ringing => call.isVideo ? context.l10n.incomingVideoCall : context.l10n.callTypeIncoming,
-      CallState.holding => context.l10n.onHold,
-      CallState.disconnecting || CallState.disconnected => _endedText(call),
-      CallState.unknown => context.l10n.phoneCall,
-    };
+    // Settings › Call details off: only the timer, and why a call ended.
+    final details = DialerPrefs.instance.callDetails.value;
+    final timing = call.state == CallState.active && call.connectTime != null;
+    final ended = call.state == CallState.disconnecting || call.state == CallState.disconnected;
+    final text = !details && !timing && !ended
+        ? ''
+        : switch (call.state) {
+            CallState.active when call.connectTime != null => _format(DateTime.now().difference(call.connectTime!)),
+            CallState.active => context.l10n.connected,
+            CallState.dialing ||
+            CallState.connecting ||
+            CallState.newCall ||
+            CallState.selectPhoneAccount => context.l10n.calling,
+            CallState.ringing => call.isVideo ? context.l10n.incomingVideoCall : context.l10n.callTypeIncoming,
+            CallState.holding => context.l10n.onHold,
+            CallState.disconnecting || CallState.disconnected => _endedText(call),
+            CallState.unknown => context.l10n.phoneCall,
+          };
     final style = TextStyle(
       fontSize: 22,
       height: 1.2,
-      color: call.state == CallState.active ? Colors.white : Colors.white.withValues(alpha: .85),
+      color: call.state == CallState.active ? Colors.white : Colors.white.withValues(alpha: .9),
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final Widget label = text == context.l10n.calling
@@ -781,21 +793,24 @@ class _CallStatusState extends State<CallStatus> with SingleTickerProviderStateM
             ),
           ),
         ),
-      // The camera's glyph sits small in its box: drawn at the text's cap height, in the text's colour.
-      if (call.isVideo)
-        Icon(Icons.videocam_rounded, size: 28, color: style.color, semanticLabel: context.l10n.incomingVideo),
-      if (call.isVonr || call.isVolte)
-        Semantics(
-          label: call.isVonr ? context.l10n.vonrCall : context.l10n.volteCall,
-          child: VolteMark(color: Colors.white70, nr: call.isVonr, fontSize: 8),
-        ),
-      if (call.isHd) const _HdCallGlyph(),
-      if (call.isWifi) const Icon(Icons.wifi_calling_rounded, size: 17, color: Colors.white70),
-      if (widget.sim case final sim?)
-        Semantics(
-          label: sim.label,
-          child: SimBadge(label: widget.simSlot > 0 ? '${widget.simSlot}' : '', color: Colors.white70, height: 18),
-        ),
+      // The recording dot above stays with Call details off: it says the call is being recorded.
+      if (details) ...[
+        // The camera's glyph sits small in its box: drawn at the text's cap height, in the text's colour.
+        if (call.isVideo)
+          Icon(Icons.videocam_rounded, size: 28, color: style.color, semanticLabel: context.l10n.incomingVideo),
+        if (call.isVonr || call.isVolte)
+          Semantics(
+            label: call.isVonr ? context.l10n.vonrCall : context.l10n.volteCall,
+            child: VolteMark(color: Colors.white70, nr: call.isVonr, fontSize: 8),
+          ),
+        if (call.isHd) const _HdCallGlyph(),
+        if (call.isWifi) const Icon(Icons.wifi_calling_rounded, size: 17, color: Colors.white70),
+        if (widget.sim case final sim?)
+          Semantics(
+            label: sim.label,
+            child: SimBadge(label: widget.simSlot > 0 ? '${widget.simSlot}' : '', color: Colors.white70, height: 18),
+          ),
+      ],
     ];
     return SizedBox(
       height: 30,

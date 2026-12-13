@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/layout.dart';
@@ -19,10 +20,13 @@ import '../contacts/contact_details_screen.dart';
 import '../recents/call_details_screen.dart';
 import '../recents/call_log.dart';
 import '../recents/call_log_repository.dart';
+import '../recents/recents_screen.dart' show callTypeLabel;
 import 'special_codes.dart';
 import 'speed_dial_screen.dart';
 import '../../widgets/call_glass.dart';
+import '../../widgets/call_glyph.dart';
 import '../../widgets/letter_avatar.dart';
+import '../../widgets/one_ui_toast.dart';
 import '../../widgets/place_call.dart';
 import '../../widgets/press_glow.dart';
 import '../../widgets/rise_route.dart';
@@ -48,6 +52,10 @@ class KeypadScreen extends StatefulWidget {
 }
 
 const double _gap = 10;
+// ColorOS 17's dialpad margin: narrower keys than edge to edge.
+const double _sideMargin = 28;
+// How much closer the letters sit under the digit than the text's own line boxes put them.
+const double _letterPull = 5;
 
 /// The typed number's band at the top of the screen, where the Calls header was.
 const double _numberHeight = 112;
@@ -83,7 +91,7 @@ bool keypadTwoCallButtons(List<SimCard> sims) {
   return prefs.keypadSimButtons.value ?? (rule == 'menu' || (rule == 'phone' && !sims.any((s) => s.isDefault)));
 }
 
-class _KeypadScreenState extends State<KeypadScreen> {
+class _KeypadScreenState extends State<KeypadScreen> with WidgetsBindingObserver {
   final _telecom = TelecomBridge.instance;
   final _callKey = GlobalKey();
   bool _calling = false;
@@ -116,13 +124,43 @@ class _KeypadScreenState extends State<KeypadScreen> {
       if (mounted && sims.length > 1) setState(() => _sims = sims);
     });
     widget.input.addListener(_syncField);
+    widget.input.addListener(_findChatApps);
     _field.addListener(_onFieldChanged);
     _syncField();
+    _findChatApps();
+    WidgetsBinding.instance.addObserver(this);
+    widget.open.addListener(_fillFromClipboard);
+    _fillFromClipboard();
+  }
+
+  @override
+  void didUpdateWidget(KeypadScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) _fillFromClipboard();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Android lets an app read the clipboard only while it has focus, which resumed means here.
+    if (state == AppLifecycleState.resumed) _fillFromClipboard();
+  }
+
+  /// A phone number copied since the keypad last looked fills the empty keypad, as ColorOS's
+  /// and Samsung's dialers do; each copy is read once (Android 12+ shows a toast for every read).
+  Future<void> _fillFromClipboard() async {
+    if (!widget.isActive || !widget.open.value || widget.input.value.isNotEmpty) return;
+    final text = await _telecom.newClipboardText().catchError((Object _) => null);
+    if (!mounted || widget.input.value.isNotEmpty) return;
+    if (phoneNumberIn(text ?? '') case final number?) widget.input.value = number;
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.open.removeListener(_fillFromClipboard);
     widget.input.removeListener(_syncField);
+    widget.input.removeListener(_findChatApps);
+    _chatApps.dispose();
     _field.dispose();
     _fieldFocus.dispose();
     super.dispose();
@@ -183,6 +221,21 @@ class _KeypadScreenState extends State<KeypadScreen> {
     }
     _pendingCursor = start + text.length;
     widget.input.value = raw.replaceRange(start, end, text);
+  }
+
+  /// The chat apps (WhatsApp, Telegram...) that can message the typed number, with the number they're for.
+  final _chatApps = ValueNotifier<(String, List<Map<Object?, Object?>>)>(('', const []));
+
+  /// Asks which chat apps can message the typed number; a late answer for an older number is dropped.
+  Future<void> _findChatApps() async {
+    final number = widget.input.value;
+    // Too short to be a whole number: no app could place it, so don't ask.
+    if (number.replaceAll(RegExp(r'\D'), '').length < 6) {
+      if (_chatApps.value.$2.isNotEmpty) _chatApps.value = (number, const []);
+      return;
+    }
+    final apps = await _telecom.getChatAppsForNumber(number).catchError((Object _) => <Map<Object?, Object?>>[]);
+    if (mounted && widget.input.value == number) _chatApps.value = (number, apps);
   }
 
   /// The last search, so showing/hiding the sheet or opening a menu doesn't search again.
@@ -323,7 +376,9 @@ class _KeypadScreenState extends State<KeypadScreen> {
               final clearance = navBarClearance(context);
               final keyHeight = ((constraints.maxHeight - clearance) * 0.08).clamp(44.0, 60.0);
               // Handle, five rows of keys and their gaps, then the nav bar.
-              final sheetHeight = 24 + keyHeight * 5 + _gap * 4 + 12 + clearance;
+              final sheetHeight = _sideMargin + keyHeight * 5 + _gap * 4 + 12 + clearance;
+              // Concentric with the corner keys' round ends: their radius plus the margin around them.
+              final sheetCorners = BorderRadius.vertical(top: Radius.circular(keyHeight / 2 + _sideMargin));
               final top = MediaQuery.paddingOf(context).top;
               return Stack(
                 children: [
@@ -361,16 +416,20 @@ class _KeypadScreenState extends State<KeypadScreen> {
                                 valueListenable: ContactsRepository.instance.contacts,
                                 builder: (context, contacts, _) => ValueListenableBuilder<List<CallLogEntry>>(
                                   valueListenable: CallLogRepository.instance.calls,
-                                  builder: (context, calls, _) => _Results(
-                                    number: number,
-                                    matches: _matches(number, contacts, calls),
-                                    expanded: !open,
-                                    bottomPadding: open ? sheetHeight : clearance,
-                                    onScroll: _collapse,
-                                    onPick: (m) {
-                                      widget.input.value = m.number;
-                                      _show();
-                                    },
+                                  builder: (context, calls, _) => ValueListenableBuilder(
+                                    valueListenable: _chatApps,
+                                    builder: (context, chats, _) => _Results(
+                                      number: number,
+                                      matches: _matches(number, contacts, calls),
+                                      chatApps: chats.$1 == number ? chats.$2 : const [],
+                                      expanded: !open,
+                                      bottomPadding: open ? sheetHeight : clearance,
+                                      onScroll: _collapse,
+                                      onPick: (m) {
+                                        widget.input.value = m.number;
+                                        _show();
+                                      },
+                                    ),
                                   ),
                                 ),
                               ),
@@ -385,14 +444,19 @@ class _KeypadScreenState extends State<KeypadScreen> {
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    // Rises on a soft spring that settles without a bounce, and drops away
-                    // quickly, speeding up as it goes.
-                    child: AnimatedSlide(
-                      offset: Offset(0, open ? 0 : 1),
+                    // Rises on a spring and ends in the floating menu's swell, and drops away
+                    // quickly, speeding up as it goes. Past its place the spring grows the sheet
+                    // from the bottom instead of lifting it, so no gap opens under it.
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: open ? 1 : 0),
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
-                          : Duration(milliseconds: open ? 450 : 240),
-                      curve: open ? kSheetRise : kSheetDrop,
+                          : open
+                          ? _sheetSwellDuration
+                          : const Duration(milliseconds: 240),
+                      curve: open ? _sheetSwell : kSheetDrop,
+                      builder: (context, v, child) =>
+                          FractionalTranslation(translation: Offset(0, 1 - v.clamp(0.0, 1.0)), child: child),
                       child: IgnorePointer(
                         ignoring: !open,
                         child: ExcludeSemantics(
@@ -405,36 +469,39 @@ class _KeypadScreenState extends State<KeypadScreen> {
                               // Frosted like the nav bar: Calls shows blurred behind the keys. Costs a
                               // blur only on frames where something animates.
                               child: ClipRSuperellipse(
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                                borderRadius: sheetCorners,
                                 child: _Frosted(
                                   builder: (blur) => DecoratedBox(
                                     key: const ValueKey('keypad-panel'),
                                     decoration: BoxDecoration(
                                       color: _sheetColor(context).withValues(alpha: blur ? .75 : 1),
-                                      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                                      borderRadius: sheetCorners,
                                     ),
-                                    // Scrolls only when a small or landscape screen can't fit it.
-                                    child: SingleChildScrollView(
-                                      physics: const HoldStillScrollPhysics(),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          _Handle(onHide: _hide),
-                                          _keys = _keys?.keyHeight == keyHeight
-                                              ? _keys!
-                                              : _Keypad(onKey: _type, onLongPress: _longPress, keyHeight: keyHeight),
-                                          const SizedBox(height: _gap),
-                                          _CallRow(
-                                            keyHeight: keyHeight,
-                                            callKey: _callKey,
-                                            sims: _askSims,
-                                            onHide: _hide,
-                                            onCall: _calling ? null : _call,
-                                            onBackspace: _backspace,
-                                            onClear: () => widget.input.value = '',
-                                          ),
-                                          SizedBox(height: 12 + clearance),
-                                        ],
+                                    child: _Swell(
+                                      open: open,
+                                      // Scrolls only when a small or landscape screen can't fit it.
+                                      child: SingleChildScrollView(
+                                        physics: const HoldStillScrollPhysics(),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            _Handle(onHide: _hide),
+                                            _keys = _keys?.keyHeight == keyHeight
+                                                ? _keys!
+                                                : _Keypad(onKey: _type, onLongPress: _longPress, keyHeight: keyHeight),
+                                            const SizedBox(height: _gap),
+                                            _CallRow(
+                                              keyHeight: keyHeight,
+                                              callKey: _callKey,
+                                              sims: _askSims,
+                                              onHide: _hide,
+                                              onCall: _calling ? null : _call,
+                                              onBackspace: _backspace,
+                                              onClear: () => widget.input.value = '',
+                                            ),
+                                            SizedBox(height: 12 + clearance),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -460,6 +527,7 @@ class _Results extends StatelessWidget {
   const _Results({
     required this.number,
     required this.matches,
+    required this.chatApps,
     required this.onPick,
     required this.onScroll,
     required this.expanded,
@@ -468,6 +536,9 @@ class _Results extends StatelessWidget {
 
   final String number;
   final List<T9Match> matches;
+
+  /// Chat apps that can message [number] (label, pkg, icon), each a "Message on …" row.
+  final List<Map<Object?, Object?>> chatApps;
   final ValueChanged<T9Match> onPick;
   final VoidCallback onScroll;
   final bool expanded;
@@ -475,24 +546,43 @@ class _Results extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // No match: offer to save the number, as ColorOS does.
-    if (matches.isEmpty) {
-      return ListView(
-        padding: EdgeInsets.only(top: 4, bottom: bottomPadding),
-        children: [
-          _SaveRow(
-            icon: Icons.person_add_alt_outlined,
-            label: context.l10n.newContact,
-            onTap: () => openContactEditor(context, number: number),
-          ),
-          _SaveRow(
-            icon: Icons.save_outlined,
-            label: context.l10n.addToExistingContact,
-            onTap: () => addToExistingContact(context, number),
-          ),
-        ],
-      );
-    }
+    // Nothing saved matches (no results, or only unsaved numbers from Recents): offer to save
+    // the number first, as ColorOS does.
+    final unsaved = matches.every((m) => m.entry is RecentNumber);
+    final topRows = <Widget>[
+      if (unsaved) ...[
+        _SaveRow(
+          icon: Icons.person_add_alt_1_rounded, // the details pages' Add glyph
+          label: context.l10n.newContact,
+          onTap: () => openContactEditor(context, number: number),
+        ),
+        _SaveRow(
+          icon: Icons.contacts_rounded,
+          label: context.l10n.addToExistingContact,
+          onTap: () => addToExistingContact(context, number),
+        ),
+      ],
+      // One row for every way to message it: the row is SMS, the round buttons each chat app
+      // that can reach a whole number (saved or not).
+      if (unsaved || chatApps.isNotEmpty)
+        _SaveRow(
+          icon: Icons.chat_rounded, // the contact page's Message icon
+          label: context.l10n.sendMessage,
+          onTap: () => openOrToast(context, () => TelecomBridge.instance.sendSms(number)),
+          trailing: chatApps.isEmpty
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [for (final app in chatApps) _ChatAppButton(number: number, app: app)],
+                ),
+        ),
+      // The unsaved number's own calls follow under a heading, so they read as a separate list.
+      if (unsaved && matches.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(76, 18, 20, 4),
+          child: Text(context.l10n.callLogs, style: TextStyle(fontSize: 14, color: context.palette.textSecondary)),
+        ),
+    ];
     return NotificationListener<ScrollStartNotification>(
       onNotification: (notification) {
         if (notification.dragDetails != null && !expanded) {
@@ -503,14 +593,18 @@ class _Results extends StatelessWidget {
       child: ListView.builder(
         key: ValueKey(expanded),
         padding: EdgeInsets.only(top: 4, bottom: bottomPadding),
-        itemCount: matches.length,
-        itemBuilder: (context, i) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (i > 0) Divider(height: 1, indent: 76, color: context.palette.divider),
-            _ResultTile(match: matches[i], onTap: () => onPick(matches[i])),
-          ],
-        ),
+        itemCount: topRows.length + matches.length,
+        itemBuilder: (context, i) {
+          if (i < topRows.length) return topRows[i];
+          final m = i - topRows.length;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (m > 0) Divider(height: 1, indent: 76, color: context.palette.divider),
+              _ResultTile(match: matches[m], onTap: () => onPick(matches[m])),
+            ],
+          );
+        },
       ),
     );
   }
@@ -518,9 +612,12 @@ class _Results extends StatelessWidget {
 
 /// A ColorOS list row: outlined icon, label, chevron, and a divider under the label.
 class _SaveRow extends StatelessWidget {
-  const _SaveRow({required this.icon, required this.label, required this.onTap});
+  const _SaveRow({required this.icon, required this.label, required this.onTap, this.trailing});
 
   final IconData icon;
+
+  /// In the chevron's place (the chat apps' buttons).
+  final Widget? trailing;
   final String label;
   final VoidCallback onTap;
 
@@ -533,8 +630,13 @@ class _SaveRow extends StatelessWidget {
       padding: const EdgeInsets.only(left: 20),
       child: Row(
         children: [
-          Icon(icon, size: 26, color: context.palette.textPrimary),
-          const SizedBox(width: 20),
+          // As wide as a result's avatar, so labels start where the results' names do.
+          SizedBox(
+            width: LetterAvatar.defaultSize,
+            // CallGlyph: our own artwork where the details pages use it (Message), else the icon.
+            child: CallGlyph(icon, size: 26, color: context.palette.textPrimary),
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Container(
               height: 60,
@@ -552,7 +654,7 @@ class _SaveRow extends StatelessWidget {
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500, letterSpacing: -0.2),
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: context.palette.textSecondary),
+                  trailing ?? Icon(Icons.chevron_right_rounded, color: context.palette.textSecondary),
                 ],
               ),
             ),
@@ -565,6 +667,31 @@ class _SaveRow extends StatelessWidget {
 
 /// A T9 match laid out like a Calls row: avatar, name, and the number below, with the
 /// matched part in blue.
+/// A chat app (WhatsApp, Telegram...) as a round button that opens its chat with [number].
+class _ChatAppButton extends StatelessWidget {
+  const _ChatAppButton({required this.number, required this.app});
+
+  final String number;
+  final Map<Object?, Object?> app;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = app['icon'];
+    return IconButton(
+      tooltip: app['label']! as String,
+      onPressed: () async {
+        final opened = await TelecomBridge.instance
+            .openChatByNumber(number, app['pkg']! as String)
+            .catchError((Object _) => false, test: (e) => e is PlatformException);
+        if (!opened && context.mounted) OneUIToast.show(context, context.l10n.couldNotOpenApp);
+      },
+      icon: icon is Uint8List
+          ? ClipOval(child: Image.memory(icon, width: 30, height: 30))
+          : Icon(CupertinoIcons.chat_bubble, size: 26, color: context.palette.textPrimary),
+    );
+  }
+}
+
 class _ResultTile extends StatelessWidget {
   const _ResultTile({required this.match, required this.onTap});
 
@@ -574,6 +701,7 @@ class _ResultTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = match.entry.name;
+    final highlight = context.palette.accentText;
     final nameStyle = TextStyle(
       fontSize: 18,
       fontWeight: FontWeight.w500,
@@ -597,16 +725,28 @@ class _ResultTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Unsaved numbers (from Recents) are named by their number; show it once.
-                  if (name == match.number)
-                    _highlighted(name, match.numberRange, nameStyle)
+                  // Unsaved numbers (from Recents) are named by their number; show it once, with
+                  // their latest call under it, so it's clear why the number is listed.
+                  if (match.entry case RecentNumber(:final call)) ...[
+                    _highlighted(name, match.numberRange, nameStyle, highlight),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${callTypeLabel(context.l10n, call.type)} · '
+                      '${dayLabel(context.l10n, call.date, DateTime.now())}, ${timeLabel(context.l10n, call.date)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, color: context.palette.textSecondary),
+                    ),
+                  ] else if (name == match.number)
+                    _highlighted(name, match.numberRange, nameStyle, highlight)
                   else ...[
-                    _highlighted(name, match.nameRange, nameStyle),
+                    _highlighted(name, match.nameRange, nameStyle, highlight),
                     const SizedBox(height: 2),
                     _highlighted(
                       match.number,
                       match.numberRange,
                       TextStyle(fontSize: 14, color: context.palette.textSecondary),
+                      highlight,
                     ),
                   ],
                 ],
@@ -632,7 +772,7 @@ class _ResultTile extends StatelessWidget {
     _ => null,
   };
 
-  static Widget _highlighted(String text, (int, int)? range, TextStyle style) {
+  static Widget _highlighted(String text, (int, int)? range, TextStyle style, Color highlight) {
     if (range == null) return Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
     final (start, end) = range;
     return Text.rich(
@@ -642,7 +782,7 @@ class _ResultTile extends StatelessWidget {
           TextSpan(text: text.substring(0, start)),
           TextSpan(
             text: text.substring(start, end),
-            style: const TextStyle(color: OneUITheme.accentBlue, fontWeight: FontWeight.w700),
+            style: TextStyle(color: highlight, fontWeight: FontWeight.w700),
           ),
           TextSpan(text: text.substring(end)),
         ],
@@ -704,9 +844,9 @@ class _NumberDisplay extends StatelessWidget {
             return Center(
               child: TextSelectionTheme(
                 data: TextSelectionThemeData(
-                  cursorColor: OneUITheme.callGreen,
-                  selectionColor: OneUITheme.callGreen.withValues(alpha: .35),
-                  selectionHandleColor: OneUITheme.callGreen,
+                  cursorColor: context.palette.green,
+                  selectionColor: context.palette.green.withValues(alpha: .35),
+                  selectionHandleColor: context.palette.green,
                 ),
                 child: TextField(
                   controller: controller,
@@ -748,7 +888,7 @@ class _Handle extends StatelessWidget {
         if ((d.primaryVelocity ?? 0) > 0) onHide();
       },
       child: SizedBox(
-        height: 24,
+        height: _sideMargin, // as deep as the side margin, so the sheet corners stay concentric
         width: double.infinity,
         child: Center(
           child: Container(
@@ -790,7 +930,7 @@ class _Keypad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: _sideMargin),
       child: Column(
         spacing: _gap,
         children: [
@@ -814,22 +954,36 @@ class _Keypad extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            digit,
-                            style: TextStyle(
-                              fontSize: digit == '*' ? 34 : 30,
-                              height: 1.1,
-                              fontWeight: FontWeight.w500,
-                              color: context.palette.textPrimary,
+                          // ColorOS keeps the letters snug under the digit: each moves half the
+                          // way, painted only, so the key's layout and centring don't change.
+                          Transform.translate(
+                            offset: Offset(0, letters.isEmpty ? 0 : _letterPull / 2),
+                            child: Text(
+                              digit,
+                              style: TextStyle(
+                                fontSize: digit == '*' ? 34 : 30,
+                                height: 1.1,
+                                fontWeight: FontWeight.w500,
+                                color: context.palette.textPrimary,
+                              ),
                             ),
                           ),
                           if (letters == 'VM')
-                            Icon(Icons.voicemail_rounded, size: 14, color: context.palette.textSecondary)
+                            Transform.translate(
+                              offset: const Offset(0, -_letterPull / 2),
+                              child: Icon(Icons.voicemail_rounded, size: 16, color: context.palette.textSecondary),
+                            )
                           else if (letters.isNotEmpty)
-                            Text(
-                              keyLetters(digit, letters, context.l10n.localeName),
-                              maxLines: 1,
-                              style: TextStyle(fontSize: 11, color: context.palette.textSecondary),
+                            Transform.translate(
+                              offset: const Offset(0, -_letterPull / 2),
+                              child: ValueListenableBuilder(
+                                valueListenable: DialerPrefs.instance.keypadLatin,
+                                builder: (context, showLatin, _) => Text(
+                                  keyLetters(digit, letters, context.l10n.localeName, showLatin: showLatin),
+                                  maxLines: 1,
+                                  style: TextStyle(fontSize: 12.5, color: context.palette.textSecondary),
+                                ),
+                              ),
                             ),
                         ],
                       ),
@@ -871,6 +1025,8 @@ class _Pill extends StatelessWidget {
   final bool lit;
   final Widget child;
 
+  static final _look = Listenable.merge([OneUIEffectsController.instance, DialerPrefs.instance.simpleKeypad]);
+
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
@@ -882,12 +1038,14 @@ class _Pill extends StatelessWidget {
     child: Listener(
       onPointerDown: onDown == null ? null : (_) => onDown!(),
       child: ListenableBuilder(
-        listenable: OneUIEffectsController.instance,
+        listenable: _look,
         builder: (context, _) {
           final fx = OneUIEffectsController.instance;
           if (lit) return LitButton(color: color, shape: const StadiumBorder(), child: _ink());
           // White glass keys in light mode press dark.
           final light = context.palette.isLight;
+          // Simple keypad: no body, only the press highlight.
+          if (DialerPrefs.instance.simpleKeypad.value) return _ink(light: light);
           return PressGlow(
             // Below full visual effects light mode is flat One UI: no shadows.
             shadows: context.palette.isLight && fx.isFull ? OneUIPalette.lightGlassShadow : null,
@@ -955,7 +1113,7 @@ class _CallRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: _sideMargin),
       child: Row(
         spacing: _gap,
         children: [
@@ -973,7 +1131,7 @@ class _CallRow extends StatelessWidget {
                 key: callKey,
                 height: keyHeight,
                 label: context.l10n.call,
-                color: OneUITheme.callGreen,
+                color: context.palette.green,
                 lit: true,
                 onTap: onCall,
                 child: const ImageIcon(AssetImage('assets/icons/handset.png'), color: Colors.white, size: 34),
@@ -992,7 +1150,7 @@ class _CallRow extends StatelessWidget {
                       child: _Pill(
                         height: keyHeight,
                         label: context.l10n.callWithSim('${i + 1}', sim.label),
-                        color: OneUITheme.callGreen,
+                        color: context.palette.green,
                         lit: true,
                         onTap: onCall == null ? null : () => onCall!(sim.id),
                         // The SIM number sits where the return-to-call glyph's waves do, in the
@@ -1030,7 +1188,7 @@ class _CallRow extends StatelessWidget {
               label: context.l10n.keypadDeleteHint,
               onTap: onBackspace,
               onLongPress: onClear,
-              child: Icon(Icons.backspace_rounded, color: context.palette.textSecondary, size: 30),
+              child: Icon(Icons.backspace_rounded, color: context.palette.textPrimary, size: 30),
             ),
           ),
         ],
@@ -1039,11 +1197,24 @@ class _CallRow extends StatelessWidget {
   }
 }
 
-/// Appends the clipboard's dialable characters to [input].
+final _numberLike = RegExp(r'^(tel:)?\+?[0-9\s().\-/]+$', caseSensitive: false);
+
+/// The number in [text] (its digits, and a leading +) when the whole text is a phone number,
+/// as "+92 300 123-4567" or "(0300) 1234567" are; null for anything else, so words never paste.
+@visibleForTesting
+String? phoneNumberIn(String text) {
+  final trimmed = text.trim();
+  if (!_numberLike.hasMatch(trimmed)) return null;
+  final digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+  // 3 covers short numbers (112); 15 is the longest E.164 number.
+  if (digits.length < 3 || digits.length > 15) return null;
+  return (trimmed.replaceFirst(RegExp('^tel:', caseSensitive: false), '').startsWith('+') ? '+' : '') + digits;
+}
+
+/// Appends the clipboard's number to [input]; text that isn't a phone number is left out.
 Future<void> pasteNumber(ValueNotifier<String> input) async {
   final data = await Clipboard.getData(Clipboard.kTextPlain);
-  final digits = data?.text?.replaceAll(RegExp(r'[^0-9+*#,;]'), '') ?? '';
-  if (digits.isNotEmpty) input.value += digits;
+  if (phoneNumberIn(data?.text ?? '') case final number?) input.value += number;
 }
 
 /// The sheet's frosted backing: Calls blurred behind the keys, and a solid backing with
@@ -1056,6 +1227,99 @@ Color _sheetColor(BuildContext context) {
   final fx = OneUIEffectsController.instance;
   if (!fx.isFull || fx.glassStyle == 'classic') return palette.card;
   return Color.lerp(palette.card, Colors.black, .5)!;
+}
+
+/// The keypad sheet's rise: the floating menu's height spring (~2% past its size, then back; the sheet swells half that).
+const _sheetSwellDuration = Duration(milliseconds: 600);
+final _sheetSwell = GlassSpringCurve(
+  SpringDescription.withDampingRatio(mass: 1, stiffness: 370, ratio: .77),
+  _sheetSwellDuration,
+);
+
+/// The end of the sheet's rise: while [_sheetSwell] runs past 1 the contents grow from the
+/// bottom by that much and the sheet's top edge rises with them, so the sheet swells upwards
+/// like the floating menu instead of lifting off the screen's bottom. Laid out at the swollen
+/// height (the blur above isn't under the scale); the contents scale on their own layer.
+class _Swell extends StatelessWidget {
+  const _Swell({required this.open, required this.child});
+  final bool open;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = RepaintBoundary(child: child);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: open ? 1 : 0),
+      duration: MediaQuery.disableAnimationsOf(context) || !open ? Duration.zero : _sheetSwellDuration,
+      curve: _sheetSwell,
+      child: content,
+      // Always wrapped (identity at rest), so the contents keep their state as it starts and ends.
+      builder: (context, v, child) => _SwellLayout(swell: v > 1 ? (v - 1) / 2 : 0, child: child!),
+    );
+  }
+}
+
+/// Lays [child] out at its own size, then grows its box upwards by [swell] of that height and
+/// scales the child by 1 + [swell] about its bottom centre to fill it.
+class _SwellLayout extends SingleChildRenderObjectWidget {
+  const _SwellLayout({required this.swell, required super.child});
+  final double swell;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSwell(swell);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSwell renderObject) => renderObject.swell = swell;
+}
+
+class _RenderSwell extends RenderProxyBox {
+  _RenderSwell(this._swell);
+  double _swell;
+  set swell(double value) {
+    if (value == _swell) return;
+    _swell = value;
+    markNeedsLayout();
+  }
+
+  double get _scale => 1 + _swell;
+
+  @override
+  void performLayout() {
+    child!.layout(constraints, parentUsesSize: true);
+    final natural = child!.size;
+    size = constraints.constrain(Size(natural.width, natural.height * _scale));
+  }
+
+  Matrix4 get _transform {
+    final natural = child!.size;
+    // Bottom centre stays put; everything above it grows.
+    final pivot = Offset(natural.width / 2, size.height);
+    return Matrix4.identity()
+      ..translateByDouble(pivot.dx, pivot.dy, 0, 1)
+      ..scaleByDouble(_scale, _scale, 1, 1)
+      ..translateByDouble(-pivot.dx, -natural.height, 0, 1);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      _transform,
+      super.paint,
+      oldLayer: layer as TransformLayer?,
+    );
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => result.addWithPaintTransform(
+    transform: _transform,
+    position: position,
+    hitTest: (result, position) => super.hitTestChildren(result, position: position),
+  );
+
+  @override
+  void applyPaintTransform(RenderObject child, Matrix4 transform) => transform.multiply(_transform);
 }
 
 class _Frosted extends StatelessWidget {

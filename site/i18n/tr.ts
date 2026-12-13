@@ -318,7 +318,7 @@ export const tr: Dict = {
         blocks: [
           {
             ul: [
-              "**One Dialer kaydın duraklatıldığını söylüyor ya da hizmet çalışmıyor:** telefon Wi-Fi olmadan yeniden başladı ya da Geliştirici seçenekleri kapatıldı. Wi-Fi'a bağlanın ve hizmeti One Recorder'da başlatın. Çalışana kadar aramalar kaydedilemez.",
+              "**One Dialer kaydın duraklatıldığını söylüyor ya da hizmet çalışmıyor:** telefon Wi-Fi olmadan yeniden başladı ya da Geliştirici seçenekleri kapatıldı. Wi-Fi'a bağlanın ve hizmeti One Recorder'da başlatın. Çalışana kadar aramalar kaydedilemez. Yakında Wi-Fi yok mu? USB hata ayıklamayı açın, telefonu USB ile bir bilgisayara bağlayın, bilgisayarda `adb tcpip 5555` çalıştırın, sonra One Recorder'da **Bilgisayardan başlat**'a dokunup hata ayıklamaya izin verin. Telefon yeniden başlayana kadar geçerlidir. Bu sırada aynı Wi-Fi'daki diğer cihazlar bağlanmak isteyebilir; hata ayıklamaya yalnızca kendiniz başlattıysanız izin verin.",
               "**Eşleme kodu kabul edilmiyor:** kodu yazarken eşleme penceresini aynı Wi-Fi ağında açık tutun. Yine olmazsa pencereyi kapatın, yeni bir kod için yeniden açın ve bir kez daha deneyin.",
               "**Kayıtta yalnızca bir ses var ya da hiçbir şey yok:** bazı telefonlar Wi-Fi aramasında bir tarafı kaybeder, birkaçı da hattın kaydına hiç izin vermez. Aynı aramayı mobil ağ üzerinden deneyin.",
               "**One Dialer aramaların kaydedilmediğini söylüyor:** otomatik kayıt açık ama One Recorder hazır değil. Açın ve Hazır olmayan satırları, genellikle hizmeti, düzeltin.",

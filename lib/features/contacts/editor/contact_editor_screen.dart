@@ -30,16 +30,31 @@ import '../../../app/layout.dart';
 
 /// Opens the editor: a new contact (optionally with [number] and [name], as another app's
 /// "add contact" sends) or [contactId] (optionally adding [number] to it). Returns the saved contact's id, or null if cancelled. With
-/// [rise] slides it up from the bottom like the keypad sheet (the Contacts tab's +).
+/// [rise] slides it up from the bottom like the keypad sheet; [growFrom] grows it out of the
+/// Contacts tab's green + there (in the navigator's coordinates), which [hiding] hides meanwhile.
 Future<String?> openContactEditor(
   BuildContext context, {
   String? contactId,
   String? number,
   String? name,
   bool rise = false,
+  Rect? growFrom,
+  ValueNotifier<bool>? hiding,
 }) {
   Widget page(BuildContext _) => ContactEditorScreen(contactId: contactId, initialNumber: number, initialName: name);
-  return Navigator.of(context).push<String>(rise ? RisePageRoute(builder: page) : MaterialPageRoute(builder: page));
+  return Navigator.of(context).push<String>(
+    growFrom != null
+        ? GrowPageRoute(
+            builder: page,
+            from: growFrom,
+            color: context.palette.green,
+            icon: Icons.add_rounded,
+            hiding: hiding,
+          )
+        : rise
+        ? RisePageRoute(builder: page)
+        : MaterialPageRoute(builder: page),
+  );
 }
 
 /// Google's built-in groups that aren't real user groups.
@@ -379,8 +394,9 @@ class _ContactEditorScreenState extends State<ContactEditorScreen> {
   Widget build(BuildContext context) {
     final form = _form;
     final screen = PopScope(
-      // Unchanged, Android's back swipe drags the page away; with changes, back asks first.
-      canPop: !_dirty && !_saving,
+      // Unchanged, Android's back swipe drags the page away; with changes, back asks first. A page
+      // grown out of the + closes like Cancel instead, shrinking back into it.
+      canPop: !_dirty && !_saving && ModalRoute.of(context) is! GrowPageRoute,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) {
           _closing = true;
@@ -715,7 +731,7 @@ class _ContactEditorScreenState extends State<ContactEditorScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                   child: Text(
                     context.l10n.deleteProfilePicture,
-                    style: const TextStyle(fontSize: 16, color: OneUITheme.accentRed),
+                    style: TextStyle(fontSize: 16, color: context.palette.error),
                   ),
                 ),
               ),
@@ -1240,7 +1256,7 @@ class _ContactEditorScreenState extends State<ContactEditorScreen> {
                       contentPadding: EdgeInsets.zero,
                       value: selected.contains(g.id),
                       title: Text(g.name),
-                      activeColor: OneUITheme.accentBlue,
+                      activeColor: context.palette.accent,
                       onChanged: (v) => setModal(() => v == true ? selected.add(g.id!) : selected.remove(g.id)),
                     ),
                 ],

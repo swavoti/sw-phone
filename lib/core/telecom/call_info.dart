@@ -357,7 +357,7 @@ class SimCard {
   factory SimCard.fromMap(Map<Object?, Object?> map) => SimCard(
     id: map['id']! as String,
     label: (map['label'] as String?)?.trim().isNotEmpty == true ? map['label']! as String : 'SIM',
-    color: Color(map['color'] as int? ?? 0xFF5390F5).withAlpha(0xFF),
+    color: Color(map['color'] as int? ?? 0xFF24B232).withAlpha(0xFF),
     isDefault: map['isDefault'] as bool? ?? false,
     video: map['video'] as bool? ?? false,
   );

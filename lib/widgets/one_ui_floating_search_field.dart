@@ -77,7 +77,7 @@ class OneUIFloatingSearchField extends StatelessWidget {
               style: TextStyle(color: context.palette.textPrimary, fontSize: 16, fontWeight: FontWeight.w500),
               decoration: InputDecoration(
                 hintText: hintText,
-                hintStyle: const TextStyle(color: Color(0xFF8E95B8), fontSize: 16, fontWeight: FontWeight.w400),
+                hintStyle: TextStyle(color: context.palette.textTertiary, fontSize: 16, fontWeight: FontWeight.w400),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),

@@ -12,27 +12,29 @@ export '../widgets/squircle.dart';
 /// Samsung One UI design tokens, ported from OneSpend (`D:\one-spend\lib\theme\one_ui_theme.dart`).
 /// Uses OneSpend's default flat look; its 3D / appearance settings are not ported.
 class OneUITheme {
+  // The dark-mode values of ColorOS 17's COUI palette (docs/research/coloros17-dialer-colors.md),
+  // for what is always dark (the call screen, dark glass). Pages read `context.palette`.
+
   // --- Pure OLED Black & Neutral Charcoal Surfaces ---
   static const Color surfacePitch = Color(0xFF000000);
-  static const Color surfaceCard = Color(0xFF1C1C1E);
-  static const Color surfaceCardHighlight = Color(0xFF262628);
-  static const Color surfacePill = Color(0xFF2C2C2E);
-  static const Color surfacePillActive = Color(0xFF3E3E42);
+  static const Color surfaceCard = Color(0xFF1A1A1A); // couiColorCard, 10% white on black
+  static const Color surfaceCardHighlight = Color(0xFF333333); // couiColorCardPressed
+  static const Color surfacePill = Color(0xFF262626); // couiColorContainerSolid
+  static const Color surfacePillActive = Color(0xFF404040); // couiColorContainer16
 
-  // --- One UI Accent Palette ---
-  static const Color accentGreen = Color(0xFF00C05A); // One UI Phone green
+  // --- Accents ---
+  static const Color accentGreen = Color(0xFF24B232); // couiColorGreen
 
   /// The main app's call green: the round dialpad button and the keypad's Call button.
-  static const Color dialGreen = Color(0xFF5BB450);
+  static const Color dialGreen = accentGreen;
 
-  /// The keypad's Call button: ColorOS's vivid flat green.
-  static const Color callGreen = Color(0xFF00C216);
-  static const Color accentBlue = Color(0xFF5390F5);
-  static const Color accentRed = Color(0xFFF07167);
+  /// The keypad's Call button.
+  static const Color callGreen = accentGreen;
+  static const Color accentRed = Color(0xFFFF6C61); // couiColorError
   static const Color accentTeal = Color(0xFF48B5A0);
   static const Color accentPurple = Color(0xFF7E57C2);
   static const Color accentAmber = Color(0xFFF4A261);
-  static const Color accentOrange = Color(0xFFFB8C00);
+  static const Color accentOrange = Color(0xFFF08222); // couiColorOrange
 
   // --- Floating navbar (flat) ---
   static const Color navbar3dActivePill = Color(0xFF3E3E42);
@@ -41,10 +43,11 @@ class OneUITheme {
   static const Color surfaceInset = Color(0x0AFFFFFF);
 
   // --- Text ---
-  static const Color textPrimary = Color(0xFFFFFFFF);
-  static const Color textSecondary = Color(0xFF9E9EA4);
-  static const Color textTertiary = Color(0xFF6A6A70);
-  static const Color sectionHeader = Color(0xFFD4D4D8);
+  // ColorOS text is white at a fixed opacity, so it sits the same on black, cards and glass.
+  static const Color textPrimary = Color(0xE6FFFFFF); // couiColorLabelPrimary, 90%
+  static const Color textSecondary = Color(0x8AFFFFFF); // couiColorLabelSecondary, 54%
+  static const Color textTertiary = Color(0x4DFFFFFF); // couiColorLabelTertiary, 30%
+  static const Color sectionHeader = Color(0xB8FFFFFF); // couiColorLabelPrimaryVariant, 72%
 
   // --- Radii ---
   static const double radiusPill = 34.0;
@@ -74,13 +77,39 @@ class OneUITheme {
   static Border? get subtleBorder => null;
 
   /// The theme's font family, set from the phone's choice before the first frame (the themes
-  /// below are built on first use). OPPO Serif is ColorOS's 'sys-serif'; anything else stays on
-  /// OPPO Sans, which falls back to sans-serif on phones without it.
+  /// below are built on first use). OPPO Sans is ColorOS's 'sys-sans-en' (falling back to
+  /// sans-serif on phones without it) and OPPO Serif its 'sys-serif'. A font applied from the
+  /// Themes app reaches sans-serif on some phones (OPPO with zFont) and only 'sys-sans-en' on
+  /// others (realme UI), so for any other name the app asks for whichever one Roboto isn't drawing.
   static String fontFamily = 'sys-sans-en';
-  static void followSystemFont(String? name) {
-    if (name != null && name.toLowerCase().contains('serif') && !name.toLowerCase().contains('sans')) {
-      fontFamily = 'sys-serif';
+  static void followSystemFont(String? name, {bool Function() sansSerifIsRoboto = _sansSerifIsRoboto}) {
+    final n = name?.toLowerCase().trim() ?? '';
+    fontFamily = n.isEmpty || n.contains('oppo sans')
+        ? 'sys-sans-en'
+        : n.contains('serif') && !n.contains('sans')
+        ? 'sys-serif'
+        : sansSerifIsRoboto()
+        ? 'sys-sans-en'
+        : 'sans-serif';
+  }
+
+  /// Whether sans-serif still draws Roboto, measured against the bundled Roboto Bold
+  /// ('GlassNumeral'), which no font theme can replace. 3% covers Roboto's own versions.
+  static bool _sansSerifIsRoboto() {
+    double width(String family) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: 'Hamburgefonstiv 0123456789',
+          style: TextStyle(fontFamily: family, fontSize: 40, fontWeight: FontWeight.w700),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
     }
+
+    return (width('sans-serif') / width('GlassNumeral') - 1).abs() < 0.03;
   }
 
   static final ThemeData darkTheme = _theme(Brightness.dark);
@@ -94,7 +123,7 @@ class OneUITheme {
     return ThemeData(
       brightness: brightness,
       scaffoldBackgroundColor: p.page,
-      primaryColor: accentBlue,
+      primaryColor: p.accent,
       canvasColor: p.page,
       cardColor: p.card,
       // The phone's own font. ColorOS and realme UI keep sans-serif on Roboto and name OPPO Sans
@@ -104,9 +133,9 @@ class OneUITheme {
       fontFamilyFallback: const ['sans-serif'],
       colorScheme: (brightness == Brightness.light ? const ColorScheme.light() : const ColorScheme.dark()).copyWith(
         surface: p.page,
-        primary: accentBlue,
-        secondary: accentGreen,
-        error: accentRed,
+        primary: p.accent,
+        secondary: p.green,
+        error: p.error,
         onSurface: p.textPrimary,
       ),
       appBarTheme: AppBarTheme(
@@ -144,6 +173,15 @@ class OneUIPalette {
     required this.sectionHeader,
     required this.divider,
     required this.pillActive,
+    required this.accent,
+    required this.accentText,
+    required this.green,
+    required this.red,
+    required this.error,
+    required this.orange,
+    required this.yellow,
+    required this.controls,
+    required this.mask,
   });
 
   final Color page;
@@ -156,6 +194,30 @@ class OneUIPalette {
   final Color sectionHeader;
   final Color divider;
   final Color pillActive;
+
+  /// Controls: switches, radios, cursors, selection, text buttons. The ColorOS dialer's accent is
+  /// the system's green (couiColorGreen), not COUI's default blue.
+  final Color accent;
+
+  /// Accent-coloured text: links, search matches, T9 highlights.
+  final Color accentText;
+
+  /// Call green: only for call actions (couiColorGreen).
+  final Color green;
+
+  /// Decline / hang-up red outside the call screen (couiColorRed).
+  final Color red;
+
+  /// Missed calls, delete, block and warnings (couiColorError).
+  final Color error;
+  final Color orange;
+  final Color yellow;
+
+  /// A switch's off track, a sheet's drag handle (couiColorControls).
+  final Color controls;
+
+  /// The scrim behind dialogs and sheets (couiColorMask).
+  final Color mask;
 
   /// Light mode's flat glass fills (dark mode keeps [OneUIEffectsController]'s).
   static const lightFloating = Color(0xE6FFFFFF);
@@ -195,37 +257,64 @@ class OneUIPalette {
     textSecondary: OneUITheme.textSecondary,
     textTertiary: OneUITheme.textTertiary,
     sectionHeader: OneUITheme.sectionHeader,
-    divider: Color(0x1AFFFFFF),
+    divider: Color(0x33FFFFFF),
     pillActive: OneUITheme.surfacePillActive,
+    accent: OneUITheme.accentGreen,
+    accentText: OneUITheme.accentGreen,
+    green: OneUITheme.accentGreen,
+    red: Color(0xFFEB493D),
+    error: OneUITheme.accentRed,
+    orange: OneUITheme.accentOrange,
+    yellow: Color(0xFFE5A100),
+    controls: Color(0x40FFFFFF),
+    mask: Color(0x99000000),
   );
 
   /// ColorOS 17 light: grey page, white cards, black text.
   static const light = OneUIPalette._(
-    page: Color(0xFFF2F3F5),
+    page: Color(0xFFF0F1F2),
     card: Color(0xFFFFFFFF),
-    cardHighlight: Color(0xFFF0F0F3),
-    pill: Color(0xFFF5F5F8),
-    textPrimary: Color(0xFF000000),
-    textSecondary: Color(0xFF5E5E63),
-    textTertiary: Color(0xFF8E8E93),
-    sectionHeader: Color(0xFF3C3C43),
-    divider: Color(0x1A000000),
+    cardHighlight: Color(0xFFE6E6E6),
+    pill: Color(0xFFF5F5F5),
+    textPrimary: Color(0xE6000000),
+    textSecondary: Color(0x8A000000),
+    textTertiary: Color(0x42000000),
+    sectionHeader: Color(0xB8000000),
+    divider: Color(0x1F000000),
     pillActive: Color(0xFFFFFFFF),
+    accent: Color(0xFF00BD13),
+    accentText: Color(0xFF00BD13),
+    green: Color(0xFF00BD13),
+    red: Color(0xFFEB3B2F),
+    error: Color(0xFFDB382C),
+    orange: Color(0xFFFF7700),
+    yellow: Color(0xFFFFB200),
+    controls: Color(0x29000000),
+    mask: Color(0x33000000),
   );
 
-  /// Light mode below full effects: the original flat One UI light (a darker grey page, so the
-  /// shadowless pills still stand out).
+  /// Light mode below full effects: a darker grey page (ColorOS's solid fill), so the
+  /// shadowless pills still stand out.
   static const lightFlat = OneUIPalette._(
-    page: Color(0xFFE9E9EE),
+    page: Color(0xFFEBEBEB),
     card: Color(0xFFFFFFFF),
-    cardHighlight: Color(0xFFF0F0F3),
-    pill: Color(0xFFF5F5F8),
-    textPrimary: Color(0xFF000000),
-    textSecondary: Color(0xFF6E6E73),
-    textTertiary: Color(0xFFA1A1A6),
-    sectionHeader: Color(0xFF3C3C43),
-    divider: Color(0x1A000000),
+    cardHighlight: Color(0xFFE6E6E6),
+    pill: Color(0xFFF5F5F5),
+    textPrimary: Color(0xE6000000),
+    textSecondary: Color(0x8A000000),
+    textTertiary: Color(0x42000000),
+    sectionHeader: Color(0xB8000000),
+    divider: Color(0x1F000000),
     pillActive: Color(0xFFFFFFFF),
+    accent: Color(0xFF00BD13),
+    accentText: Color(0xFF00BD13),
+    green: Color(0xFF00BD13),
+    red: Color(0xFFEB3B2F),
+    error: Color(0xFFDB382C),
+    orange: Color(0xFFFF7700),
+    yellow: Color(0xFFFFB200),
+    controls: Color(0x29000000),
+    mask: Color(0x33000000),
   );
 }
 

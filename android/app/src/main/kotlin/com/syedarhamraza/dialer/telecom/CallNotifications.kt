@@ -37,18 +37,77 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 object CallNotifications {
-    private const val CHANNEL_INCOMING = "incoming_calls"
+    const val CHANNEL_INCOMING = "incoming_calls"
     private const val CHANNEL_INCOMING_QUIET = "incoming_calls_quiet"
-    // shortcut: vivo has no call scene (sic "METTING" = meetings); switch if vivo adds one.
-    private const val VIVO_SCENE = "METTING"
+    // vivo's own call screen's scene; its SystemUI ranks call islands above the others by it.
+    private const val VIVO_SCENE = "INCALLING"
     private const val ID_INCOMING = 1
-    private const val ANSWER_GREEN = 0xFF2FAE52.toInt() // answerGreen in lib/features/in_call/call_controls.dart
+    private const val ANSWER_GREEN = 0xFF00BD13.toInt() // answerGreen in lib/features/in_call/call_controls.dart
 
     /** Whether the ringing notification was last posted without its pop-up for Full screen. */
     private var postedForScreen = false
 
-    /** [screenOpening]: Settings › Incoming call reminders › Full screen is opening the call screen. */
-    fun showIncoming(context: Context, callId: String, call: Call, screenOpening: Boolean = false) {
+    /**
+     * Whether the ringing channel may pop up: as a banner, and over the lock screen as the call
+     * screen (Android's full-screen intent needs a high-importance channel too). Users turn it down
+     * from a long-press on the notification; it doesn't exist until the first call.
+     */
+    fun ringChannelPopsUp(context: Context): Boolean =
+        (context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL_INCOMING)?.importance
+            ?: NotificationManager.IMPORTANCE_HIGH) >= NotificationManager.IMPORTANCE_HIGH
+
+    /**
+     * Android 14+ lets users revoke full-screen intents; without them calls only show in the shade.
+     * vivo reports the permission granted but refuses it until its own switch is turned on, which
+     * sets the app op to allowed (it stays "default" until then), so on vivo that's what counts.
+     */
+    fun fullScreenAllowed(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
+        if (callStyleRefused) return false // the skin strips them anyway
+        if (!context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) return false
+        if (!Build.MANUFACTURER.equals("vivo", ignoreCase = true)) return true
+        return context.getSystemService(android.app.AppOpsManager::class.java).unsafeCheckOpNoThrow(
+            "android:use_full_screen_intent", android.os.Process.myUid(), context.packageName,
+        ) == android.app.AppOpsManager.MODE_ALLOWED
+    }
+
+    /**
+     * Xiaomi (MIUI, HyperOS) keeps the call screen off the lock screen and out of the background
+     * behind its own permissions, Other permissions › Show on lock screen and Display pop-up windows
+     * while running in the background (app ops 10020 and 10021). Only a clear "denied" counts:
+     * a wrong warning would nag on every launch.
+     */
+    fun xiaomiPopupsAllowed(context: Context): Boolean {
+        if (Build.MANUFACTURER.lowercase() !in setOf("xiaomi", "redmi", "poco")) return true
+        val ops = context.getSystemService(android.app.AppOpsManager::class.java)
+        val check = runCatching {
+            android.app.AppOpsManager::class.java.getMethod(
+                "checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java,
+            )
+        }.getOrNull() ?: return true
+        return listOf(10020, 10021).none { op ->
+            val mode = runCatching { check.invoke(ops, op, android.os.Process.myUid(), context.packageName) as Int }.getOrNull()
+            mode == android.app.AppOpsManager.MODE_IGNORED || mode == android.app.AppOpsManager.MODE_ERRORED
+        }
+    }
+
+    /**
+     * Whether the ringing notification puts the call on screen by itself: a banner while [unlocked]
+     * (vivo's island card there), the call screen over the lock screen. With notifications off,
+     * the channel turned down or full-screen intents refused, the call would only ring.
+     */
+    fun popsUp(context: Context, unlocked: Boolean): Boolean {
+        if (!context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) return false
+        if (unlocked && islandOn(context)) return true // the island card rides the quiet channel
+        return ringChannelPopsUp(context) && (unlocked || fullScreenAllowed(context))
+    }
+
+    /**
+     * [screenOpening]: the call screen is opening by itself (Settings › Incoming call reminders ›
+     * Full screen, or nothing else would pop up), so the notification stays quiet.
+     * [refresh]: the caller's photo arrived; update the notification without popping it up again.
+     */
+    fun showIncoming(context: Context, callId: String, call: Call, screenOpening: Boolean = false, refresh: Boolean = false) {
         postedForScreen = screenOpening
         val res = AppLanguage.localized(context).resources
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -56,7 +115,8 @@ object CallNotifications {
         // (call waiting) the screen itself rings; a heads-up banner would double either.
         val unlocked = context.getSystemService(PowerManager::class.java).isInteractive &&
             !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        val island = vivoIsland && unlocked
+        val islandPhone = islandOn(context)
+        val island = islandPhone && unlocked
         val quiet = screenOpening || island || InCallActivity.isFullScreen
         val channel = if (quiet) CHANNEL_INCOMING_QUIET else CHANNEL_INCOMING
         ensureChannel(
@@ -67,8 +127,11 @@ object CallNotifications {
         )
 
         val details = call.details
+        // Never waits: a photo still being looked up shows when it arrives (photoArrived).
+        val photo = callerIcon(context, details.handle?.schemeSpecificPart, wait = false)
         // Saved contact name first (Telecom looks it up), like the call screen.
         val caller = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) details.contactDisplayName else null)
+            ?: Vault.nameFor(context, details.handle?.schemeSpecificPart)
             ?: details.callerDisplayName?.takeIf { it.isNotBlank() }
             ?: details.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }
             ?: res.getString(R.string.unknown)
@@ -77,9 +140,13 @@ object CallNotifications {
             context, 0, InCallActivity.intent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        // Answer opens the call screen, as on stock Android. Where the skin has a call capsule
-        // (vivo's island, ColorOS's), answering unlocked keeps the call there instead.
-        val answer = if ((vivoIsland || oplusCapsule) && unlocked && !screenOpening) {
+        // Answer opens the call screen, as on stock Android. Unlocked, Settings › Keep answered calls
+        // in the banner keeps it in vivo's island, or ColorOS's capsule when Live Alerts may show it
+        // (OPPO ships it off: the answered call vanished into the shade). Never on realme, whose
+        // capsule takes no other app: the answered call would vanish the same way.
+        val keep = unlocked && CallPrefs.read(context)["answerInBanner"] != false &&
+            (vivo || (oplusCapsule && !realme && !screenOpening && liveAlertsAllowed(manager)))
+        val answer = if (keep) {
             CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_ANSWER_IN_ISLAND, callId)
         } else {
             CallActionReceiver.answerIntent(context, callId)
@@ -96,37 +163,36 @@ object CallNotifications {
             .setContentIntent(fullScreen)
             // CallStyle still needs a full-screen intent; not high priority when the island pops up instead.
             .setFullScreenIntent(fullScreen, !quiet)
+            .setOnlyAlertOnce(refresh)
 
-        // On an unlocked vivo our island card is the pop-up (below), and a CallStyle call would get
-        // vivo's own call island next to it, so it's plain actions there, as in updateOngoing.
-        // Locked it's a plain CallStyle call with no island extras: vivo hides a notification with
-        // them on the lock screen, which left no way back after leaving the call screen there.
-        val styled = callStyle(manager) && !(island && !screenOpening)
+        // With vivo's island our island is the call's notification (below), and a CallStyle call
+        // would get vivo's own call island next to it, so it's plain actions there, as in updateOngoing.
+        val styled = callStyle(manager) && !(islandPhone && !screenOpening)
         if (styled) {
-            val person = Person.Builder().setName(caller).setIcon(callerIcon(context, details.handle?.schemeSpecificPart))
-                .setImportant(true).build()
+            val person = Person.Builder().setName(caller).setIcon(photo).setImportant(true).build()
             builder.setStyle(Notification.CallStyle.forIncomingCall(person, decline, answer))
         } else {
             builder.addAction(Notification.Action.Builder(null, res.getString(R.string.decline), decline).build())
             builder.addAction(Notification.Action.Builder(null, res.getString(R.string.answer), answer).build())
         }
-        if (oplusCapsule && !quiet && unlocked) {
-            // ColorOS's capsule is fed by Live Updates; beside the banner only: with the call screen
-            // up (or opening over the lock screen) it doubled it.
+        if ((oplusCapsule || xiaomiIsland) && !quiet && unlocked) {
+            // ColorOS's capsule and HyperOS's island are fed by Live Updates; beside the banner only:
+            // with the call screen up (or opening over the lock screen) it doubled it.
             builder.addExtras(Bundle().apply { putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true) })
             builder.setShortCriticalText(res.getString(R.string.island_incoming)) // see updateOngoing
         }
-        val icon = callerIcon(context, details.handle?.schemeSpecificPart)
-            ?: Icon.createWithResource(context, R.drawable.island_caller) // LetterAvatar's no-photo person
-        if (island && !screenOpening) {
-            // Answering here keeps the call in the island; the full call screen is a tap away.
-            val answerHere = CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_ANSWER_IN_ISLAND, callId)
+        val icon = photo ?: Icon.createWithResource(context, R.drawable.island_caller) // LetterAvatar's no-photo person
+        if (islandPhone && !screenOpening) {
+            // As vivo's own: the card pops open only unlocked; locked, the full-screen intent opens the
+            // call screen and the island stays on the lock screen to come back to it.
+            // Answering here keeps the call in the island (unless turned off); the call screen is a tap away.
             builder.addExtras(
                 vivoIslandExtras(
-                    create = true, caller, res.getString(R.string.incoming_call), icon, fullScreen,
+                    forceCard = unlocked, caller, res.getString(R.string.incoming_call), icon,
+                    CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_OPEN, callId),
                     buttons = listOf(
                         Icon.createWithResource(context, R.drawable.island_decline) to decline,
-                        Icon.createWithResource(context, R.drawable.island_answer) to answerHere,
+                        Icon.createWithResource(context, R.drawable.island_answer) to answer,
                     ),
                     glyph = Icon.createWithResource(context, R.drawable.island_phone),
                     rightTemplate = 4, // text + image; text only here
@@ -138,9 +204,11 @@ object CallNotifications {
             )
         }
 
-        if (!post(manager, ID_INCOMING, builder.build()) && styled) {
+        if (post(manager, ID_INCOMING, builder.build())) {
+            if (oplusCapsule) CapsuleTrace.record(context, ID_INCOMING, requested = !quiet && unlocked)
+        } else if (styled) {
             callStyleRefused = true
-            showIncoming(context, callId, call, screenOpening) // once more, with plain Answer and Decline
+            showIncoming(context, callId, call, screenOpening, refresh) // once more, with plain Answer and Decline
         }
     }
 
@@ -163,29 +231,37 @@ object CallNotifications {
     }
 
     /**
-     * vivo's Atomic Island extras (dev.vivo.com.cn/documentCenter/doc/896): the expanded card is
-     * vivo's basic template with [buttons] as its tappable images, the collapsed island [glyph] on
-     * the left and [rightTemplate]/[rightInfo] on the right. [create] starts an island item and pops
-     * its card; later posts update it. vivo collapses the card after a few seconds itself.
+     * vivo's Atomic Island extras, set as vivo's own call screen sets them (its incallui 17's
+     * AtomicNotificationFactory and BaseNotificationAdapter): the expanded card is vivo's basic
+     * template with [buttons] as its tappable images, the collapsed island [glyph] on the left and
+     * [rightTemplate]/[rightInfo] on the right; a tap on the island opens the call screen.
+     * [forceCard] pops the card open (vivo: only a ringing call on an unlocked phone). Every tap
+     * target, [open] included, is a broadcast: on the lock screen vivo's SystemUI sends those at
+     * once but holds an activity intent until the phone is unlocked.
      */
     private fun vivoIslandExtras(
-        create: Boolean, title: String, content: String, icon: Icon, open: PendingIntent,
+        forceCard: Boolean, title: String, content: String, icon: Icon, open: PendingIntent,
         buttons: List<Pair<Icon, PendingIntent>>, glyph: Icon, rightTemplate: Int, rightInfo: Bundle,
     ) = Bundle().apply {
-        putInt("notification.superx.operation", if (create) 0 else 1)
-        putBoolean("notification.superx.showNotify", true)
-        putBoolean("notification.superx.sound", false) // Telecom rings
-        putInt("notification.superx.template", 4) // basic card: the only one with several tappable images
-        putString("notification.superx.scene", VIVO_SCENE)
-        putParcelable("notification.superx.clickResp", open)
-        putBundle("notification.superx.baseInfos", Bundle().apply {
+        val card = Bundle().apply {
             putParcelable("notification.superx.baseInfos.icon", icon)
             putCharSequence("notification.superx.baseInfos.title", title)
             putCharSequence("notification.superx.baseInfos.content", content)
             putInt("notification.superx.baseInfos.subInfo", 4) // image list, each with its own tap
             putParcelableArrayList("notification.superx.baseInfos.subImageList", ArrayList(buttons.map { it.first }))
             putParcelableArrayList("notification.superx.baseInfos.subInfoClickRespList", ArrayList(buttons.map { it.second }))
-        })
+        }
+        putInt("notification.superx.operation", 0) // vivo posts every update as 0 too
+        putBoolean("notification.superx.dismissWhenKill", true)
+        putBoolean("notification.superx.islandNotify", false)
+        putBoolean("notification.superx.showNotify", false) // the island and its card only, no shade card
+        putBoolean("notification.superx.sound", false) // Telecom rings
+        putInt("notification.superx.template", 4) // basic card: the only one with several tappable images
+        putInt("notification.superx.displays", 273)
+        putString("notification.superx.scene", VIVO_SCENE)
+        putBoolean("notification.superx.disableInvertColor", true)
+        putParcelable("notification.superx.clickResp", open)
+        putBundle("notification.superx.baseInfos", card)
         putBundle("notification.superx.shortInfos", Bundle().apply {
             putParcelable("notification.superx.shortInfos.image", icon)
             putParcelable("notification.superx.shortInfos.imageClickResp", open)
@@ -194,18 +270,45 @@ object CallNotifications {
         })
         putBundle("notification.superx.capsule", Bundle().apply {
             putInt("notification.superx.capsule.state", 1)
+            putInt("notification.superx.capsule.showTime", -1)
+            putBoolean("notification.superx.capsule.keyguardShow", true)
             putParcelable("notification.superx.capsule.icon", icon)
+            putParcelable("notification.superx.capsule.clickResp", open)
             putString("notification.superx.capsule.content", title)
         })
         putBundle("notification.superx.island", Bundle().apply {
+            if (forceCard) {
+                putBoolean("island.superx.forceShowCard", true)
+                putInt("island.superx.forceShowCardInt", 1)
+                putBundle("island.superx.baseInfos", card)
+            }
+            // vivo shows an app's island on the lock screen only as a "system icon" island (its own
+            // call screen is let through by package name); priority 3 is what vivo's call island has.
+            putString("island.superx.business", "BUSINESS_SYSTEM_ICON")
+            putInt("island.superx.priority", 3)
+            putInt("island.superx.template", 4) // supports the large card
             putInt("island.superx.leftTemplate", 1) // image + text
             putBundle("island.superx.leftInfo", Bundle().apply { putParcelable("island.superx.leftInfo.icon", glyph) })
             putInt("island.superx.rightTemplate", rightTemplate)
             putBundle("island.superx.rightInfo", rightInfo)
-            putInt("island.superx.islandClick", 0) // tap opens the card
-            putInt("island.superx.template", 4) // supports the large card
-            putBoolean("island.superx.forceShowCard", create) // push API's "show card now"; undocumented locally
+            putParcelable("island.superx.clickResp", open)
+            putInt("island.superx.showTime", -1) // stays until the call ends
+            putBoolean("island.superx.forceShow", false)
+            putInt("island.superx.islandClick", 1) // tap opens the call screen, as vivo's
+            putInt("notification.superx.lightEffect.isLight", 0)
         })
+    }
+
+    /**
+     * vivo's island is on: an island phone with both of its switches on (Settings.System, unset =
+     * on), the check vivo's own call screen makes; off, it posts ordinary call notifications.
+     */
+    fun islandOn(context: Context): Boolean {
+        if (!vivoIsland) return false
+        val resolver = context.contentResolver
+        return listOf("superx_statusbar_notification", "superx_notification_selector").all {
+            runCatching { android.provider.Settings.System.getInt(resolver, it, 1) }.getOrDefault(1) == 1
+        }
     }
 
     /**
@@ -217,6 +320,14 @@ object CallNotifications {
             Build.MANUFACTURER.equals("vivo", ignoreCase = true) &&
             NotificationManager::class.java.declaredMethods.any { it.name == "getSceneStatus" }
     }
+
+    /** Any vivo, island or not; the beta's stock property opts out as for the capsules. */
+    private val vivo: Boolean by lazy {
+        Build.MANUFACTURER.equals("vivo", ignoreCase = true) && systemProperty("debug.onedialer.stock") != "1"
+    }
+
+    /** realme UI is ColorOS underneath, but its capsule shows only realme's own apps. */
+    private val realme: Boolean by lazy { "realme" in "${Build.MANUFACTURER} ${Build.BRAND}".lowercase() }
 
     /**
      * OPPO, OnePlus and realme on Android 16+ share one capsule (Fluid Cloud / Live Alerts), fed by
@@ -230,6 +341,18 @@ object CallNotifications {
             systemProperty("ro.build.version.oplusrom").isNotEmpty()
             )
     }
+
+    /**
+     * Xiaomi, Redmi and POCO on Android 16+ (HyperOS 3): its island shows Live Updates, for the
+     * ringing call and the connected one (1.0.0 asked on every phone, and Redmi users missed it).
+     */
+    private val xiaomiIsland: Boolean by lazy {
+        capsuleAndroid && Build.MANUFACTURER.lowercase() in setOf("xiaomi", "redmi", "poco")
+    }
+
+    /** One Dialer's "Show in Live Alerts" switch is on: ColorOS answers false until it is. */
+    private fun liveAlertsAllowed(manager: NotificationManager): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && manager.canPostPromotedNotifications()
 
     /**
      * Android 16+, where the capsules are used. Beta-only (docs/beta-only.md): after
@@ -257,6 +380,7 @@ object CallNotifications {
         val res = AppLanguage.localized(context).resources
         val manager = context.getSystemService(NotificationManager::class.java)
         val (callId, call) = shownOngoing(calls) ?: return removeOngoing(manager)
+        val island = islandOn(context)
         if (calls.any { CallManager.stateOf(it.second) == Call.STATE_RINGING }) return removeOngoing(manager)
 
         // Not IMPORTANCE_LOW: Android 12+ and vivo hide silent notifications on the lock screen,
@@ -269,6 +393,7 @@ object CallNotifications {
         val details = call.details
         val caller = (if (details.hasProperty(Call.Details.PROPERTY_CONFERENCE)) res.getString(R.string.conference_call) else null)
             ?: (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) details.contactDisplayName else null)
+            ?: Vault.nameFor(context, details.handle?.schemeSpecificPart)
             ?: details.callerDisplayName?.takeIf { it.isNotBlank() }
             ?: details.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }
             ?: res.getString(R.string.unknown)
@@ -286,7 +411,13 @@ object CallNotifications {
         val builder = Notification.Builder(context, CHANNEL_ONGOING)
             // vivo's call island shows this as-is: the same green glyph as the incoming island.
             // Elsewhere it's the status bar icon, which draws only the alpha: the colour PNG was a blank.
-            .setSmallIcon(if (vivoIsland) R.drawable.island_phone else R.drawable.ic_stat_call)
+            .setSmallIcon(
+                when {
+                    island -> R.drawable.island_phone
+                    state == Call.STATE_HOLDING -> R.drawable.ic_stat_call_held // AOSP's paused handset
+                    else -> R.drawable.ic_stat_call
+                },
+            )
             .setColor(ANSWER_GREEN)
             .setContentTitle(caller)
             .setContentText(status)
@@ -303,7 +434,7 @@ object CallNotifications {
             builder.setUsesChronometer(true).setWhen(details.connectTimeMillis).setShowWhen(true)
         }
         // On vivo a CallStyle call gets vivo's own call island next to ours, so it's a plain action there.
-        val styled = callStyle(manager) && !vivoIsland
+        val styled = callStyle(manager) && !island
         if (styled) {
             val person = Person.Builder().setName(caller).setIcon(callerIcon(context, details.handle?.schemeSpecificPart))
                 .setImportant(true).build()
@@ -311,8 +442,11 @@ object CallNotifications {
         } else {
             builder.addAction(Notification.Action.Builder(null, res.getString(R.string.hang_up), hangUp).build())
         }
+        if (xiaomiIsland) {
+            builder.addExtras(Bundle().apply { putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true) })
+        }
         // vivo's island card has its own Speaker button (below).
-        if (!vivoIsland) {
+        if (!island) {
             @Suppress("DEPRECATION") // CallAudioState still reports the route on API 34+
             val onSpeaker = CallManager.service?.callAudioState?.route == CallAudioState.ROUTE_SPEAKER
             builder.addAction(
@@ -335,13 +469,12 @@ object CallNotifications {
                 }.build()
             )
         }
-        if (vivoIsland) {
+        if (island) {
             @Suppress("DEPRECATION") // CallAudioState still reports the route on API 34+
             val onSpeaker = CallManager.service?.callAudioState?.route == CallAudioState.ROUTE_SPEAKER
             // vivo drops island updates closer than 10 s apart, so only repost when the island changes.
             val key = listOf(callId, state, caller, onSpeaker, details.connectTimeMillis > 0).toString()
             if (key == islandKey) return
-            val create = islandKey == null
             islandKey = key
             // vivo's SuperXChronometer ticks text holding this JSON (read from its SystemUI plugin);
             // base is on the elapsedRealtime clock like Chronometer's. Keep the format fields: without
@@ -360,10 +493,10 @@ object CallNotifications {
             }
             builder.addExtras(
                 vivoIslandExtras(
-                    create, caller, timer ?: status,
+                    forceCard = false, caller, timer ?: status,
                     callerIcon(context, details.handle?.schemeSpecificPart)
                         ?: Icon.createWithResource(context, R.drawable.island_caller),
-                    open,
+                    CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_OPEN, callId),
                     buttons = listOf(
                         Icon.createWithResource(
                             context, if (onSpeaker) R.drawable.island_speaker_on else R.drawable.island_speaker,
@@ -446,22 +579,36 @@ object CallNotifications {
     /** Looked up once per number while calls last; the ongoing notification updates often. */
     private val photos = HashMap<String, Icon?>()
 
-    private fun callerIcon(context: Context, number: String?): Icon? {
+    /**
+     * Starts looking up [number]'s photo before the call rings (the screening service answers
+     * first), so the ringing notification usually has it without waiting.
+     */
+    fun prefetchPhoto(context: Context, number: String?) {
+        if (!number.isNullOrBlank() && number !in photos) photoJob(context, number)
+    }
+
+    /**
+     * [wait]: let the post wait briefly for a photo still being looked up. The ringing notification
+     * never does: it went up 300-600 ms late on a slow contacts provider while the phone already rang.
+     */
+    private fun callerIcon(context: Context, number: String?, wait: Boolean = true): Icon? {
         if (number.isNullOrBlank()) return null
         // Not getOrPut: it treats a cached null (no photo, most callers) as missing and queried
         // contacts again on every update of the ongoing notification.
         if (number in photos) return photos[number]
         // The contacts provider can stall for seconds (an ANR from onCallAdded on realme), so the
-        // lookup runs off the main thread and the post waits briefly; a slow photo shows from the
-        // next update of the notification instead.
-        val app = context.applicationContext
-        val job = photoLookups.getOrPut(number) { photoThreads.submit<Icon?> { lookupPhoto(app, number) } }
+        // lookup runs off the main thread; a slow photo shows from the next update instead.
+        val job = photoJob(context, number)
+        if (!wait) return null
         return try {
             job.get(PHOTO_WAIT_MS, TimeUnit.MILLISECONDS).also {
                 photos[number] = it
                 photoLookups.remove(number)
             }
         } catch (_: TimeoutException) {
+            // Wait once only: every update of the ongoing notification waited again (twice a post with
+            // the island), an ANR on a stalled provider. [photoArrived] still fills it in when it comes.
+            photos[number] = null
             null
         } catch (_: Exception) {
             photoLookups.remove(number)
@@ -470,8 +617,28 @@ object CallNotifications {
         }
     }
 
+    private fun photoJob(context: Context, number: String): Future<Icon?> {
+        val app = context.applicationContext
+        return photoLookups.getOrPut(number) {
+            photoThreads.submit<Icon?> { lookupPhoto(app, number).also { main.post { photoArrived(app, number, it) } } }
+        }
+    }
+
+    /** On the main thread, like every other use of [photos] and [photoLookups]. */
+    private fun photoArrived(context: Context, number: String, icon: Icon?) {
+        if (photoLookups.remove(number) == null) return // a waiting post took it, or the calls ended
+        photos[number] = icon
+        // vivo pops its island card again on every post (and drops posts too close together).
+        if (icon == null || vivoIsland) return
+        val (id, call) = CallManager.all().firstOrNull { (_, c) ->
+            CallManager.stateOf(c) == Call.STATE_RINGING && c.details.handle?.schemeSpecificPart == number
+        } ?: return
+        showIncoming(context, id, call, screenOpening = postedForScreen, refresh = true)
+    }
+
     private val photoLookups = HashMap<String, Future<Icon?>>()
     private val photoThreads = Executors.newCachedThreadPool()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private const val PHOTO_WAIT_MS = 300L
 
     /** Some skins (ColorOS) show a person's icon as-is, so round it like the call screen's avatar. */

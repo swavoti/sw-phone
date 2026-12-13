@@ -10,7 +10,6 @@ import '../../widgets/choice_row.dart';
 import '../../widgets/cos_artwork.dart';
 import '../../widgets/glow_button.dart';
 import '../../widgets/one_ui_group_card.dart';
-import '../in_call/call_controls.dart';
 import '../settings/call_settings_pages.dart';
 import '../../core/telecom/call_info.dart';
 import '../settings/dialing_settings_screen.dart';
@@ -111,7 +110,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           height: 6,
                           decoration: ShapeDecoration(
                             shape: const StadiumBorder(),
-                            color: i == _page ? answerGreen : palette.textSecondary.withValues(alpha: .4),
+                            color: i == _page ? palette.green : palette.textSecondary.withValues(alpha: .4),
                           ),
                         ),
                     ],
@@ -371,6 +370,20 @@ class _HealthCardState extends State<_HealthCard> with WidgetsBindingObserver {
           l10n.fullScreenOffSubtitle,
           () => _telecom.openSystemSettings('fullScreen'),
         ),
+      if (health['ringPopupAllowed'] == false)
+        healthProblem(
+          context,
+          l10n.ringPopupOff,
+          l10n.ringPopupOffSubtitle,
+          () => _telecom.openSystemSettings('ringChannel'),
+        ),
+      if (health['xiaomiPopupsAllowed'] == false)
+        healthProblem(
+          context,
+          l10n.xiaomiPopupsOff,
+          l10n.xiaomiPopupsOffSubtitle,
+          () => _telecom.openSystemSettings('xiaomiPermissions'),
+        ),
       if (!_bluetoothNames)
         healthProblem(context, l10n.bluetoothNamesHidden, l10n.bluetoothNamesHiddenSubtitle, () async {
           await allowBluetoothNames();
@@ -382,7 +395,7 @@ class _HealthCardState extends State<_HealthCard> with WidgetsBindingObserver {
           ? problems
           : [
               OneUIGroupItem(
-                leading: const Icon(Icons.check_circle_rounded, color: answerGreen),
+                leading: Icon(Icons.check_circle_rounded, color: context.palette.green),
                 title: l10n.onboardingAllSet,
               ),
             ],

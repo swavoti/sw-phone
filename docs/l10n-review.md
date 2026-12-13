@@ -45,7 +45,8 @@ The UI is laid out for English lengths; check these on the phone in Italian, esp
 | `backUpRestore`, `autoBackup`, `backupFootnote` and the other `backup*` keys | Settings › Backup e ripristino; "backup" kept as Android's Italian uses it. |
 | `contactsMerged` ★ | `=1` means one *group* merged ("Contatti uniti"). |
 | `selectedCount`, `foundCount` | Masculine plural agreement (selezionati, trovati). |
-| `announce_calling` (`values-it`) | Spoken by text-to-speech: "{name} ti sta chiamando". TTS speaks in the phone's TTS language, not the app's. |
+| `announce_calling` (`values-it`) | Spoken by text-to-speech: "{name} ti sta chiamando", in the app's language (English when the phone has no Italian voice). |
+| `whenToAnnounce`, `announceOnBluetooth`, `announceOnHeadphones` | Settings › Announce incoming calls (ColorOS 17's page): "Quando annunciare", then two checkboxes under Personalizzato: "Con il Bluetooth connesso", "Con le cuffie collegate". |
 | `quick_replies` (`values-it`) | Android's Italian quick responses; only shown until the user edits the list. |
 | `durationHoursMinutes/MinutesSeconds/Seconds` | "1 h 2 min", "3 min 5 s" |
 | `tapRecentCall`, `chooseSimForCalls` | Setting titles phrased as nouns ("Tocco su una chiamata recente"). |
@@ -59,13 +60,13 @@ The UI is laid out for English lengths; check these on the phone in Italian, esp
 | `callBackground*` | Call screen: "Sfondo chiamata", "Foto del contatto", "Come tutte le chiamate", "Predefinito", "Colore", "Foto", "Scegli foto". |
 | `vip*` | VIP calls: "Chiamate VIP", "Squillo in Silenzioso per i VIP", "Includi preferiti"; `vipDndHint` names Android's Do Not Disturb starred-contacts option ("contatti speciali"). |
 | `splashIcon*` | Display & effects: "Icona app all'avvio" (the launch splash's icon switch). |
-| `blocklist*`, `allowlist*`, `blockCalls`, `blockMessages*`, `blockByPrefix`, `numberPrefix`, `startsWith`, `removeFromBlocklist/Allowlist`, `noNumbers`, `none` | Block & filter: "Lista bloccati" / "Lista consentiti" (ColorOS's Italian may say "Lista nera" / "Lista bianca"), "Blocca per prefisso". |
+| `blocklist*`, `allowlist*`, `blockCalls`, `blockByPrefix`, `numberPrefix`, `startsWith`, `removeFromBlocklist/Allowlist`, `noNumbers`, `none` | Block & filter: "Lista bloccati" / "Lista consentiti" (ColorOS's Italian may say "Lista nera" / "Lista bianca"), "Blocca per prefisso". |
 | `mergeDuplicatedNames/Numbers`, `manuallyMergeDuplicates`, `mergeManually`, `manualMergingDetails`, `nameRequired`, `numbersSelectMany`, `mergeDeletesNumbers`, `sameNumberContacts`, `sameNameContacts`, `groupCount`, `searchContactNumbers` | Merge duplicates and the number picker: "Unisci manualmente", "Dettagli unione manuale", "Numero (puoi sceglierne più di uno)". |
 | `site/i18n/*.ts`: `nav.menu`, `nav.closeMenu` | The website's menu button on phones (screen readers only): it "Menu" / "Chiudi menu", ru "Меню" / "Закрыть меню", es "Menú" / "Cerrar menú", tr "Menü" / "Menüyü kapat", de "Menü" / "Menü schließen". |
 
 ## Russian, Spanish, Turkish, German
 
-Written to each language's AOSP Dialer and Contacts terms (glossaries in `docs/localization.md`), not yet checked by native speakers. Check in this order:
+Written to each language's AOSP Dialer and Contacts terms (glossaries in `docs/localization.md`), not yet checked by native speakers. German was reviewed by Hyvan187 (issue #211, November 2026): missed calls are "verpasst" (as in current Android), "Nicht stören" is quoted the way Android's settings name it, and blocking stays "blockieren" (Android's "Blockierte Nummern") with "Sperrliste" for the list. Their longer full-sentence subtitles were not taken. Check in this order:
 
 | Key | Why |
 | --- | --- |
@@ -80,11 +81,57 @@ Written to each language's AOSP Dialer and Contacts terms (glossaries in `docs/l
 | `answerVerb`, `declineVerb`, `swipeUpHint`, `swipeUpDownHint` | Screen-reader hint built from a verb: de "um anzunehmen", tr "yanıtlamak için". |
 | `sameAsKeypad` | Shortened to fit as a grey value: "Wie Wähltastatur", "Как на клавиатуре". |
 | `quick_replies` (`values-xx`) | Android's default quick responses in each language; only shown until edited. |
-| `announce_calling` (`values-xx`) | Spoken by text-to-speech in the phone's TTS language. |
+| `announce_calling` (`values-xx`) | Spoken by text-to-speech in the app's language (English when the phone has no voice for it). |
+| `whenToAnnounce`, `announceOnBluetooth`, `announceOnHeadphones` | Settings › Announce incoming calls: the "When to announce" header and the two Custom checkboxes. Custom reuses `custom` (ru "Свой вариант"); check it reads right here. |
+| `swapVideos` | Screen reader only: the video call's camera tile, which swaps your picture and theirs. |
+| `callButtonLabels*`, `callScreenDetails*`, `proximitySensor*` | Call screen switches: "Proximity sensor" should match Android's own name in each language (de Annäherungssensor, ru Датчик приближения); the details subtitle lists what hides and that the timer stays. |
+| `simpleKeypad`, `keypadStyleButtons`, `keypadStyleSimple` | Settings › Keypad picker (ColorOS 17's Simple dial pad): keys on their button backgrounds (Buttons) or without them (Simple); `simpleKeypad` is the settings search name. The two labels sit under small phones, so keep them one short word; use the keypad term the other keypad strings use. |
+| `keypadLatinLetters` | Settings › Language switch, shown only in Russian: Latin letters (ABC) beside the Cyrillic ones on the keypad keys; ru "Показывать ABC на клавиатуре". |
 
 | `onboarding*`, `feedbackTypeTitle`, `feedbackBug`, `feedbackIdea`, `feedbackQuestion` | First-run pages and the feedback type picker, added after the four languages; de "Los geht’s", ru "Под себя". |
-| One Recorder's `off_wifi*`, `pair_again*`, `setup_helper_connect_failed`, `setup_helper_debugging_off`, `setup_helper_no_wifi`, `stopped_*` | Wi-Fi and pairing messages; they name Android's Developer options rows (Build number, Wireless debugging), which must match each language's own Settings. |
-| `supportOneDialer`, `supportIntro`, `leaveATip`, `tipSmall`, `tipMedium`, `tipLarge`, `tipsLoading`, `tipsUnavailable`, `tipThanks`, `tipPending`, `tipFailed` | Settings › Support One Dialer (Google Play tips); `supportIntro` says tips unlock nothing and the app stays free, which must stay accurate. |
+| One Recorder's `off_wifi*`, `pair_again*`, `setup_helper_connect_failed`, `setup_helper_debugging_off`, `setup_helper_no_wifi`, `usb_start*`, `stopped_*` | Wi-Fi and pairing messages; they name Android's Developer options rows (Build number, Wireless debugging), which must match each language's own Settings. `usb_start*` and the site's recorder trouble tip name USB debugging and Allow debugging the same way. |
+| One Recorder's `setup_restart_blocked`, `setup_restart_blocked_monitoring` | Name ColorOS's Developer options switch: Disable system optimization (Android 17), Disable permission monitoring (older); each must match that language's ColorOS. |
+| `appLock*`, `lockAfter*`, `lockImmediately`, `appLocked`, `appLockedHint`, `unlock*`, `privacySecurity*` | App lock: name the phone's own unlock methods (fingerprint, face, screen lock) the way each language's Settings does. |
+| `privateVault*`, `moveToVault*`, `movedToVault`, `moveOutOfVault`, `movedOutOfVault`, `couldNotOpenVault`, `deleteFromVaultMessage`, `vaultEmpty`, `vaultCalls`, `vaultImport` | Private vault; `vaultEmpty` quotes the ⋮ menu's row, which must match `moveToVault`. |
+| `moveToVaultMessage`, `vaultExportMessage`, `vaultUninstallNote`, `appLockCalls` | Say where data goes, that an export isn't encrypted, and that the vault is lost on uninstall: must stay exact. |
+| `private_contact` (`values-xx`) | Private vault's missed-call notification: shows no name or number. |
+| One Recorder's `logs_*` | Setup › Logs and report: "log" is it Log, ru Журнал, es Registro, tr Günlük, de Protokoll; GitHub's "issue" is it segnalazione, ru запрос, es incidencia, tr kayıt, de Issue. |
+| `supportOneDialer`, `supportIntro`, `supportThanksTitle`, `rateOnPlay`, `shareApp`, `shareAppText`, `leaveATip`, `tipSmall`, `tipMedium`, `tipLarge`, `tipsLoading`, `tipsUnavailable`, `tipThanks`, `tipPending`, `tipFailed` | Settings › Support One Dialer (Google Play tips, and free ways to help); `supportIntro` says calls, contacts and call history never leave the phone and tips unlock nothing (not "no tracking": crash and usage reports are sent), which must stay accurate. |
+| `community`, `joinDiscord`, `joinDiscordSubtitle` | Help & feedback › Community, in all five languages: the Discord row and why to join. Italian and German keep "Community" as the header. |
+| `feedbackBugBody` | Send feedback › Report a problem: the questions filled into the email, in all five languages. Keep them short and plain; each line is a question the person answers underneath. de uses du, tr siz. |
+| `ringPopupOff*`, `xiaomiPopupsOff*`, `xiaomiPopupsAsk` | Settings › Needs attention and the start-up prompt, in all five languages: `xiaomiPopupsAsk` quotes Xiaomi's Other permissions rows (Show on Lock screen, Display pop-up windows while running in the background), which must match MIUI/HyperOS's own names in each language. |
+| `answerInBanner`, `answerInBannerSubtitle` | Settings › Incoming calls (vivo, and OPPO/OnePlus on Android 16), in all five languages: "banner" must match the Banner option above it (`banner`), and the subtitle covers both vivo's island and ColorOS's Live Alerts without naming either. |
+| `reorderFavourites` | Contacts ⋮ menu row and its page title: puts the starred contacts in your own order; use the same word for favourites as `addToFavourites`. |
+| `couldNotDeleteContacts` | Contacts › delete: the toast when Android refuses to delete the selected contacts. Same wording as `couldNotDeleteCalls`, with contacts. |
+| `lagSuggestMessage`, `reduce` | The one-time question when One Dialer lags at Full effects on a slower phone (title is `reduceVisualEffects`); the path must match `settings` › `displayAndEffects`. de uses du, tr siz. |
+| `sectionBlocking`, `androidSettings`, and the Settings main page summaries `incomingCallsSubtitle`, `answerButtonsSubtitle`, `answerEndCallsSubtitle`, `quickCallingSubtitle`, `keypadSettingsSubtitle`, `backUpRestoreSubtitle`, `callRecordingSubtitle`, `blockAndFilterSubtitle`, `contactsSettingsSubtitle`, `androidSettingsSubtitle` | Settings: "Privacy and blocking" now only names the group in search results; "Android settings" opens shortcuts to the phone's own screens and should read the way each language names the system Settings app; the summaries list what is on each page and should stay about one line. |
+| Settings subpages, shortened: `incomingFootnote`, `answerInBannerSubtitle`, `systemFlashSubtitle`, `hideContactNumbersSubtitle`, `callScreenDetailsSubtitle`, `speakerDefaultSubtitle`, `splashIconSubtitle`, `navBarGlassSubtitle`, `appLockCalls`, `vipRingSubtitle`, `vipDndHint`, `restoreBackupSubtitle`, `backupFootnote`, `joinDiscordSubtitle`, `blocklistSubtitle`, `allowlistSubtitle`, `autoAnswer`, `autoAnswerSubtitle`, `vibrateAnswerEnd`, `displaySizeApp`, `displaySizeNavBar` | Rewritten as one short line each. `appLockCalls` and `backupFootnote` must stay accurate (calls ring while locked; what a backup holds, photos included). |
+
+## Arabic
+
+Contributed by goalene24-sudo (issue #263, December 2026) for One Dialer's `app_ar.arb` and `values-ar/strings.xml`, then brought up to date and extended to One Recorder by the maintainer, not by a native speaker. The layout stays left to right except Settings and the pages opened from it, which mirror: also check that Arabic text reads well in the left-to-right screens. Check in this order:
+
+| Key | Why |
+| --- | --- |
+| `setupDisclosure`, `reportLagMessage` | Google Play prominent disclosure and what a lag report sends: must match the privacy policy and Android's Arabic permission names. |
+| One Recorder: every string (`companion/.../values-ar`), first `consent_*` and `setup_consent` | Translated without the contributor. Legal wording about recording consent; the setup steps name Android's Developer options rows (خيارات المطوّر، تصحيح الأخطاء اللاسلكي، رقم الإصدار، إقران الجهاز باستخدام رمز الإقران) and ColorOS's switches, which must match Arabic Android. |
+| Not from the contributor: `appLock*`, `lockAfter*`, `lockImmediately`, `appLocked`, `appLockedHint`, `unlock*`, `privacySecurity*`, `privateVault*`, `moveToVault*`, `movedToVault`, `moveOutOfVault`, `movedOutOfVault`, `couldNotOpenVault`, `deleteFromVaultMessage`, `vaultEmpty`, `vaultCalls`, `vaultImport`, `vaultExportMessage`, `vaultUninstallNote`, `move` | App lock and Private vault (الخزنة الخاصة). The vault, export and uninstall notes must stay exact. |
+| Not from the contributor: `keypadLatinLetters`, `couldNotDeleteContacts`, `reorderFavourites`, `swapVideos`, `whenToAnnounce`, `announceOn*`, `answerInBanner*`, `callButtonLabels*`, `callScreenDetails*`, `proximitySensor*`, `ringPopupOff*`, `xiaomiPopups*`, `supportThanksTitle`, `rateOnPlay`, `shareApp*`, `lagSuggestMessage`, `reduce`, `feedbackBugBody`, `joinDiscord*`, `androidSettings*`, `callRecordingSubtitle`, `blockAndFilterSubtitle`, `contactsSettingsSubtitle`, `simpleKeypad`, `keypadStyle*`, `private_contact` (`values-ar`) | Added to English after the contribution. `xiaomiPopupsAsk` quotes MIUI/HyperOS's Arabic Other permissions rows. |
+| Retranslated because the English changed: `incomingFootnote`, `systemFlashSubtitle`, `hideContactNumbersSubtitle`, `vibrateAnswerEnd`, `autoAnswer*`, `speakerDefaultSubtitle`, `displaySizeApp`, `displaySizeNavBar`, `splashIconSubtitle`, `navBarGlassSubtitle`, `answerButtonsSubtitle`, `incomingCallsSubtitle`, `answerEndCallsSubtitle`, `sectionBlocking`, `backUpRestoreSubtitle`, `restoreBackupSubtitle`, `backupFootnote`, `vipRingSubtitle`, `vipDndHint`, `quickCallingSubtitle`, `keypadSettingsSubtitle`, `blocklistSubtitle`, `allowlistSubtitle` | Short one-line rewrites; `backupFootnote` must stay accurate. |
+| Keypad letters (`keyLetters` in `lib/features/keypad/t9.dart`) | The keys print ETSI ES 202 130's Arabic layout (2 ب ت ث، 3 ا ء، 4 س ش ص ض، 5 د ذ ر ز، 6 ج ح خ، 7 ن ه و ي، 8 ف ق ك ل م، 9 ط ظ ع غ). Check it matches the phones Arabic speakers know. |
+| Plurals (`deleteCallsTitle`, `contactsCount`, `missed_calls`...) | zero/one/two/few/many/other; 3–10 take a plural noun, 11–99 a singular one. |
+
+## French
+
+Contributed by C.caillat (cedriccaillat-jpg, issue #282, December 2026) for One Dialer's `app_fr.arb` and `values-fr/strings.xml`, then brought up to date by the maintainer, not by a native speaker. Its short labels match AOSP Dialer and Contacts' French. Check in this order:
+
+| Key | Why |
+| --- | --- |
+| `setupDisclosure`, `reportLagMessage`, `supportIntro` | Google Play prominent disclosure, what a lag report sends, and what Support says about data: must match the privacy policy and Android's French permission names. `supportIntro` was rewritten for the current English. |
+| Not from the contributor: `appLock*`, `lockAfter*`, `lockImmediately`, `appLocked`, `appLockedHint`, `unlock*`, `privacySecurity*`, `privateVault*`, `moveToVault*`, `movedToVault`, `moveOutOfVault`, `movedOutOfVault`, `couldNotOpenVault`, `deleteFromVaultMessage`, `vaultEmpty`, `vaultCalls`, `vaultImport`, `vaultExportMessage`, `vaultUninstallNote`, `move` | App lock (Verrouillage de l'app) and Private vault (Coffre privé). The vault, export and uninstall notes must stay exact. |
+| Not from the contributor: `keypadLatinLetters`, `couldNotDeleteContacts`, `reorderFavourites`, `swapVideos`, `whenToAnnounce`, `announceOn*`, `answerInBanner*`, `callButtonLabels*`, `callScreenDetails*`, `proximitySensor*`, `ringPopupOff*`, `xiaomiPopups*`, `supportThanksTitle`, `rateOnPlay`, `shareApp*`, `lagSuggestMessage`, `reduce`, `feedbackBugBody`, `joinDiscord*`, `androidSettings*`, `callRecordingSubtitle`, `blockAndFilterSubtitle`, `contactsSettingsSubtitle`, `simpleKeypad`, `keypadStyle*`, `private_contact`, `tts_language` (`values-fr`) | Added to English after the contribution. `xiaomiPopupsAsk` quotes MIUI/HyperOS's French Other permissions rows (Autres autorisations). |
+| Retranslated because the English changed: `incomingFootnote`, `systemFlashSubtitle`, `hideContactNumbersSubtitle`, `vibrateAnswerEnd`, `autoAnswer*`, `speakerDefaultSubtitle`, `displaySizeApp`, `displaySizeNavBar`, `splashIconSubtitle`, `navBarGlassSubtitle`, `answerButtonsSubtitle`, `incomingCallsSubtitle`, `answerEndCallsSubtitle`, `sectionBlocking`, `backUpRestoreSubtitle`, `restoreBackupSubtitle`, `backupFootnote`, `vipRingSubtitle`, `vipDndHint`, `quickCallingSubtitle`, `keypadSettingsSubtitle`, `blocklistSubtitle`, `allowlistSubtitle` | Short one-line rewrites; the Settings summaries were shortened to fit one line. `backupFootnote` must stay accurate. |
+| `quick_replies` (`values-fr`) | Android's own French quick responses (AOSP Telecomm), not the contributor's. |
 
 ## Arabic (website)
 

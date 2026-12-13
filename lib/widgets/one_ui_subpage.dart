@@ -30,6 +30,9 @@ class OneUISubpage extends StatelessWidget {
   /// Optional 48 dp header, for subpages with an expanding search control.
   final Widget? header;
 
+  /// A round button at the default header's end, such as Settings' search.
+  final Widget? action;
+
   const OneUISubpage({
     super.key,
     required this.title,
@@ -39,6 +42,7 @@ class OneUISubpage extends StatelessWidget {
     this.bottomPill,
     this.onBack,
     this.header,
+    this.action,
   });
 
   static const double _button = 48;
@@ -113,6 +117,7 @@ class OneUISubpage extends StatelessWidget {
                           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -0.3),
                         ),
                       ),
+                      if (action != null) ...[const SizedBox(width: 14), action!],
                     ],
                   ),
             ),
@@ -174,7 +179,7 @@ class OneUIDot extends StatelessWidget {
     return Container(
       width: 9,
       height: 9,
-      decoration: const BoxDecoration(color: OneUITheme.accentOrange, shape: BoxShape.circle),
+      decoration: BoxDecoration(color: context.palette.orange, shape: BoxShape.circle),
     );
   }
 }

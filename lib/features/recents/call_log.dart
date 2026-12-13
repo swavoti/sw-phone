@@ -93,9 +93,39 @@ class CallGroup {
 
 final _nonDigits = RegExp(r'[^0-9]');
 
-/// Digits only, last 10: matches "+92 300 1234567" with "03001234567".
-/// shortcut: suffix matching, not libphonenumber; upgrade if short codes collide.
+/// The home country's calling code ("34") and trunk prefix ("0", "8", or "" where there's none),
+/// from the SIM (`TelecomBridge.numberHome`, loaded at startup); null until known.
+({String code, String trunk})? numberHome;
+
+/// One key for one number however it's written: "612 345 678" and "+34 612 345 678" (Spain),
+/// "0300 1234567" and "+92 300 1234567" (Pakistan). Home numbers key to their national
+/// significant number, other countries' keep their code ("+44…"). The Kotlin twin is
+/// `NumberKey.of` (telecom/NumberKey.kt): keep the two in sync.
 String numberKey(String number) {
+  final digits = number.replaceAll(_nonDigits, '');
+  final home = numberHome;
+  if (digits.isEmpty || home == null) return legacyNumberKey(number);
+  final international = number.trimLeft().startsWith('+')
+      ? digits
+      : digits.startsWith('00')
+      ? digits.substring(2)
+      : null;
+  if (international == null) {
+    // Short codes ("112", "*123#") stay as dialled.
+    if (digits.length <= 6) return digits;
+    return home.trunk.isNotEmpty && digits.startsWith(home.trunk) ? digits.substring(home.trunk.length) : digits;
+  }
+  if (!international.startsWith(home.code)) return '+$international';
+  final national = international.substring(home.code.length);
+  // "+92 0300 1234567": a trunk 0 written after the code. Only a 0 trunk: Russia's 8 starts real numbers (+7 800…).
+  return home.trunk.startsWith('0') && national.startsWith(home.trunk)
+      ? national.substring(home.trunk.length)
+      : national;
+}
+
+/// The old key: digits only, last 10. Still used when the country is unknown, and to find
+/// call notes saved under it.
+String legacyNumberKey(String number) {
   final digits = number.replaceAll(_nonDigits, '');
   return digits.length > 10 ? digits.substring(digits.length - 10) : digits;
 }

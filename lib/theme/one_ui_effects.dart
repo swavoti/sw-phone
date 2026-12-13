@@ -1,7 +1,9 @@
+import 'dart:ui' show FrameTiming;
+
 import 'package:flutter/material.dart';
 
 import '../core/prefs/dialer_prefs.dart';
-import 'one_ui_theme.dart' show OneUIPalette;
+import 'one_ui_theme.dart' show OneUIPalette, OneUITheme;
 
 /// Elevation of a [OneUIGlassSurface]; picks its shadow.
 enum OneUIGlassElevation {
@@ -36,11 +38,11 @@ class OneUIEffectsController extends ChangeNotifier {
 
   bool get floating3dEffect => false;
 
-  Color get cardColor => const Color(0xFF1C1C1E);
+  Color get cardColor => OneUITheme.surfaceCard;
   Border? get cardBorder => null;
   List<BoxShadow> get cardShadow => const [];
 
-  Color get floatingColor => const Color(0xB3222226); // ~70% flat translucent
+  Color get floatingColor => const Color(0xB31E1E1E); // ~70% of ColorOS's dark surface
   Gradient? get floatingGradient => null;
   Border? get floatingBorder => null;
   Gradient? get floatingRimGradient => null;
@@ -64,7 +66,7 @@ class OneUIEffectsController extends ChangeNotifier {
   };
 
   /// Flat fill for sheets and modals (denser than pills so long content stays legible).
-  Color get modalColor => const Color(0xC4202024);
+  Color get modalColor => const Color(0xC41E1E1E);
   Gradient? get modalGradient => null;
 
   double get blurSigma => 20.0;
@@ -97,19 +99,80 @@ class OneUIEffectsController extends ChangeNotifier {
   /// The call screen's edge glow style (Settings › "Call screen edge glow").
   String get callGlassStyle => DialerPrefs.instance.callGlass.value;
 
-  int _severeFrames = 0;
-
-  /// Severe frames (lag diagnostics' >=700 ms) seen at full effects before stepping down.
+  /// Lag seen at full effects (a frozen frame, or a stretch of stutter) before stepping down.
   static const stepDownAfter = 3;
 
-  /// Lag diagnostics saw [count] severe frames: after [stepDownAfter] at full effects, when the
-  /// user never picked a level (it's the phone's default), drop to reduced for this session.
-  /// Nothing is saved, so the next launch starts at the phone's default again.
-  void severeFrames(int count) {
+  /// A frame this slow to build or draw is a freeze anyone sees.
+  static const frozenMs = 700;
+
+  /// Slower than 30 fps to build or draw: stutter on any screen.
+  static const slowMs = 32;
+
+  /// Frames per stutter check, a few seconds of scrolling or animation: more than half of them
+  /// slow is one strike. Idle screens draw no frames, so only motion counts.
+  static const stutterWindow = 180;
+
+  int _strikes = 0;
+  int _windowFrames = 0;
+  int _windowSlow = 0;
+  bool _watching = false;
+
+  /// Times the main app's frames (from `main()`; the call screen has its own level). Done here,
+  /// not by lag diagnostics: those are beta-only and come out before the production release.
+  void watchFrames() {
+    if (_watching) return;
+    _watching = true;
+    final sinceResume = Stopwatch()..start();
+    // Opening and coming back are slow on every phone: the first 5 s don't count.
+    AppLifecycleListener(
+      onResume: () {
+        sinceResume.reset();
+        _windowFrames = _windowSlow = 0;
+      },
+    );
+    WidgetsBinding.instance.addTimingsCallback((timings) {
+      if (sinceResume.elapsedMilliseconds >= 5000) frames(timings);
+    });
+  }
+
+  @visibleForTesting
+  void frames(List<FrameTiming> timings) {
+    var strikes = 0;
+    for (final frame in timings) {
+      final build = frame.buildDuration.inMicroseconds / 1000;
+      final raster = frame.rasterDuration.inMicroseconds / 1000;
+      final ms = build > raster ? build : raster;
+      if (ms >= frozenMs) strikes++;
+      if (ms > slowMs) _windowSlow++;
+      if (++_windowFrames == stutterWindow) {
+        if (_windowSlow * 2 > stutterWindow) strikes++;
+        _windowFrames = _windowSlow = 0;
+      }
+    }
+    lagged(strikes);
+  }
+
+  @visibleForTesting
+  void resetLag() => _strikes = _windowFrames = _windowSlow = 0;
+
+  /// Set after [stepDownAfter] strikes at a full level the user picked: `MainShell` asks
+  /// once whether to go back to the phone's level (`reduce_effects_prompt.dart`).
+  final suggestReduce = ValueNotifier(false);
+
+  /// [count] more strikes of lag: after [stepDownAfter] at full effects, when the user never
+  /// picked a level (it's the phone's default), drop to reduced for this session. Nothing is
+  /// saved, so the next launch starts at the phone's default again. A level the user picked
+  /// stays; they're asked instead ([suggestReduce]).
+  void lagged(int count) {
     final prefs = DialerPrefs.instance;
-    if (count == 0 || !isFull || prefs.effectsSaved) return;
-    _severeFrames += count;
-    if (_severeFrames >= stepDownAfter) prefs.visualEffects.value = 'reduced';
+    if (count == 0 || !isFull) return;
+    _strikes += count;
+    if (_strikes < stepDownAfter) return;
+    if (prefs.effectsSaved) {
+      suggestReduce.value = true;
+    } else {
+      prefs.visualEffects.value = 'reduced';
+    }
   }
 
   /// Effects off: solid One UI fills, no blur anywhere.
@@ -123,7 +186,7 @@ class OneUIEffectsController extends ChangeNotifier {
     return isOff ? fill.withValues(alpha: 1) : fill;
   }
 
-  Color get activePillColor => const Color(0xFF3E3E42);
+  Color get activePillColor => OneUITheme.surfacePillActive;
   Gradient? get activePillGradient => null;
   Gradient? get activePillRimGradient => null;
 

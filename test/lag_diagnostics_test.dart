@@ -59,6 +59,7 @@ void main() {
         if (failUpload) throw StateError('offline');
         uploads.add(payload);
       },
+      sample: () => true,
     );
     await diagnostics.start(engine: 'main', enabled: true);
     await Future<void>.delayed(Duration.zero);
@@ -70,6 +71,22 @@ void main() {
     expect(pending, false);
     expect(uploads.single['engine'], 'in_call');
     diagnostics.dispose();
+  });
+
+  test('an automatic report left out of the sample is dropped; one the user sent always uploads', () async {
+    for (final (category, uploaded) in [('DartStall', false), ('UserReportedLag', true)]) {
+      event['category'] = category;
+      pending = true;
+      final uploads = <Map<String, dynamic>>[];
+      final diagnostics = LagDiagnostics(upload: (p) async => uploads.add(p), sample: () => false);
+      await diagnostics.start(engine: 'main', enabled: true); // starts a flush of its own
+      await Future<void>.delayed(Duration.zero);
+      await diagnostics.flush();
+      expect(pending, false, reason: category); // acked either way, so it isn't retried
+      expect(uploads.isNotEmpty, uploaded, reason: category);
+      diagnostics.dispose();
+    }
+    event['category'] = 'DartStall';
   });
 
   test('missing native channel is harmless and reports unavailable', () async {

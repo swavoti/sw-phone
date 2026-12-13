@@ -8,6 +8,8 @@
     <string name="conference_call">Llamada de conferencia</string>
     <string name="unknown_caller">Llamada desconocida</string>
     <string name="announce_calling">Te llama %1$s</string>
+    <!-- Not shown: this file's language code (en, it, de...), so the call announcement picks a voice that speaks it. -->
+    <string name="tts_language">es</string>
     <string name="incoming_call">Llamada entrante</string>
     <string name="island_incoming">Entrante</string>
     <string name="decline">Rechazar</string>
@@ -20,6 +22,7 @@
     <string name="speaker">Altavoz</string>
     <string name="speaker_off">Altavoz desactivado</string>
     <string name="missed_call">Llamada perdida</string>
+    <string name="private_contact">Contacto privado</string>
     <plurals name="missed_calls">
         <item quantity="one">%d llamada perdida</item>
         <item quantity="many">%d llamadas perdidas</item>

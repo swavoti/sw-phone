@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dialer/core/prefs/dialer_prefs.dart';
 import 'package:dialer/features/in_call/call_background.dart';
 import 'package:dialer/features/in_call/call_screen_widgets.dart';
 import 'package:flutter/material.dart';
@@ -147,5 +148,28 @@ void main() {
     expect(picked.file.existsSync(), isFalse);
     expect(backgrounds.stored(scope)?.soft, isTrue);
     expect(dir.listSync(recursive: true).whereType<File>(), hasLength(1));
+  });
+
+  test('ready waits for the saved background, and a broken photo never leaves it waiting', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
+    final dir = await Directory.systemTemp.createTemp('call_bg_ready');
+    addTearDown(() => dir.delete(recursive: true));
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (_) async => dir.path,
+    );
+    // A photo whose file is gone: decoding fails.
+    await DialerPrefs.instance.setCallBackground('all', 'photo:missing.jpg');
+    final backgrounds = CallBackgrounds.instance;
+
+    final loading = backgrounds.load('all');
+    expect(backgrounds.ready(null), isFalse);
+    await loading;
+    expect(backgrounds.ready(null), isTrue);
+    // A contact's own background must be read too.
+    expect(backgrounds.ready('ready-contact'), isFalse);
+    await backgrounds.load('ready-contact');
+    expect(backgrounds.ready('ready-contact'), isTrue);
   });
 }

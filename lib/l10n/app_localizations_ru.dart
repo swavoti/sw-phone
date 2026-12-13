@@ -114,6 +114,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Выберите язык в настройках Android';
 
   @override
+  String get keypadLatinLetters => 'Показывать ABC на клавиатуре';
+
+  @override
   String get call => 'Вызов';
 
   @override
@@ -300,6 +303,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось удалить журнал вызовов. Повторите попытку.';
 
   @override
+  String get couldNotDeleteContacts =>
+      'Не удалось удалить контакты. Повторите попытку.';
+
+  @override
   String get showAllCalls => 'Показать все вызовы';
 
   @override
@@ -348,7 +355,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get recentsSetDefaultMessage =>
-      'Сделайте Dialer приложением для звонков по умолчанию, чтобы видеть последние вызовы';
+      'Сделайте One Dialer приложением для звонков по умолчанию, чтобы видеть последние вызовы';
 
   @override
   String get setAsDefault => 'По умолчанию';
@@ -585,6 +592,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get manageContacts => 'Управление контактами';
 
   @override
+  String get reorderFavourites => 'Порядок избранных';
+
+  @override
   String get contactsAccessMessage =>
       'Разрешите доступ к контактам, чтобы видеть их здесь и показывать имена при вызовах';
 
@@ -642,9 +652,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get couldNotImportContacts => 'Не удалось импортировать эти контакты';
-
-  @override
-  String get display => 'Отображение';
 
   @override
   String get showContactPhotos => 'Показывать фото профиля контакта';
@@ -967,7 +974,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get blockingNeedsScreeningRole =>
-      'Чтобы блокировать эти вызовы, сделайте Dialer приложением для определения номера и защиты от спама';
+      'Чтобы блокировать эти вызовы, сделайте One Dialer приложением для определения номера и защиты от спама';
 
   @override
   String get phoneNumber => 'Номер телефона';
@@ -980,7 +987,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get blockingPausedSubtitle =>
-      'Вызовы проверяет другое приложение. Нажмите, чтобы их проверял Dialer.';
+      'Вызовы проверяет другое приложение. Нажмите, чтобы их проверял One Dialer.';
 
   @override
   String get blockUnknown => 'Блокировать неизвестные/скрытые номера';
@@ -1041,6 +1048,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get flipCamera => 'Сменить камеру';
+
+  @override
+  String get swapVideos => 'Поменять видео местами';
 
   @override
   String get incomingVideo => 'Видеовызов';
@@ -1184,17 +1194,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String get always => 'Всегда';
 
   @override
-  String get onlyWithHeadphones => 'Только с наушниками';
+  String get whenToAnnounce => 'Когда объявлять';
+
+  @override
+  String get announceOnBluetooth => 'При подключении Bluetooth';
+
+  @override
+  String get announceOnHeadphones => 'При подключении наушников';
 
   @override
   String get incomingCallReminders => 'Входящие вызовы';
 
   @override
   String get incomingFootnote =>
-      'Действует только для входящих вызовов, когда устройство разблокировано.';
+      'Только для вызовов, когда телефон разблокирован.';
 
   @override
   String get banner => 'Баннер';
+
+  @override
+  String get answerInBanner => 'Оставлять принятые вызовы в баннере';
+
+  @override
+  String get answerInBannerSubtitle =>
+      'Вызов остаётся компактным вверху экрана';
 
   @override
   String get fullScreen => 'Во весь экран';
@@ -1216,7 +1239,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get systemFlashSubtitle =>
-      'Отключите одно из них, иначе будут мигать оба. Оно в Настройках, в разделе Уведомления или Спец. возможности';
+      'Отключите одно, иначе мигают оба. Ищите в Уведомлениях или Спец. возможностях';
 
   @override
   String get swipeUpToAnswer => 'Проведите вверх, чтобы ответить';
@@ -1254,7 +1277,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get hideContactNumbersSubtitle =>
-      'Показывать только имя сохранённых контактов на экране вызова и в Вызовах';
+      'Для сохранённых контактов только имя, и в Вызовах тоже';
+
+  @override
+  String get callButtonLabels => 'Показывать подписи кнопок';
+
+  @override
+  String get callButtonLabelsSubtitle =>
+      'Надписи под кнопками на экране вызова';
+
+  @override
+  String get callScreenDetails => 'Показывать сведения о вызове';
+
+  @override
+  String get callScreenDetailsSubtitle => 'Статус, страна, значки HD и SIM';
+
+  @override
+  String get proximitySensor => 'Датчик приближения';
+
+  @override
+  String get proximitySensorSubtitle => 'Выключает экран, когда телефон у уха';
 
   @override
   String get callerPhoto => 'Фото звонящего';
@@ -1285,13 +1327,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get answerEndCalls => 'Ответ и завершение вызовов';
 
   @override
-  String get vibrateAnswerEnd => 'Вибрация при ответе/завершении вызова';
+  String get vibrateAnswerEnd => 'Вибрация при ответе и завершении вызова';
 
   @override
-  String get autoAnswer => 'Автоответ при подключённом внешнем аудиоустройстве';
+  String get autoAnswer => 'Автоответ через наушники';
 
   @override
-  String get autoAnswerSubtitle => 'Включая Bluetooth и проводные наушники';
+  String get autoAnswerSubtitle => 'Bluetooth или проводные';
 
   @override
   String get autoAnswerDelay => 'Задержка автоответа';
@@ -1304,7 +1346,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get speakerDefaultSubtitle =>
-      'Не действует, если подключены внешние устройства.';
+      'Кроме случаев, когда подключены наушники или Bluetooth';
 
   @override
   String get quickDeclineMessage => 'Сообщение при отклонении';
@@ -1344,6 +1386,19 @@ class AppLocalizationsRu extends AppLocalizations {
       'Входящие вызовы показываются только как уведомление';
 
   @override
+  String get ringPopupOff => 'Всплывающие вызовы выключены';
+
+  @override
+  String get ringPopupOffSubtitle => 'Входящие вызовы не всплывают на экране';
+
+  @override
+  String get xiaomiPopupsOff => 'Экран вызова заблокирован';
+
+  @override
+  String get xiaomiPopupsOffSubtitle =>
+      'Разрешите экран блокировки и всплывающие окна в «Другие разрешения»';
+
+  @override
   String get blockingPausedShort => 'Вызовы проверяет другое приложение';
 
   @override
@@ -1378,10 +1433,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get supportOneDialer => 'Поддержать One Dialer';
 
   @override
-  String get supportIntro =>
-      'One Dialer бесплатен, без рекламы и отслеживания, и таким останется. Если приложение вам полезно и вы хотите помочь его развитию, можно оставить разовые чаевые. Чаевые ничего не открывают.';
-
-  @override
   String get leaveATip => 'Оставить чаевые';
 
   @override
@@ -1409,6 +1460,24 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tipFailed => 'Не удалось отправить чаевые. Деньги не списаны.';
+
+  @override
+  String get supportIntro =>
+      'One Dialer бесплатен, без рекламы, и таким останется. Ваши звонки, контакты и журнал звонков никогда не покидают телефон. Если приложение вам полезно и вы хотите помочь его развитию, можно оставить разовые чаевые. Чаевые ничего не открывают.';
+
+  @override
+  String get supportThanksTitle => 'Спасибо за вашу поддержку';
+
+  @override
+  String get rateOnPlay => 'Оценить в Google Play';
+
+  @override
+  String get shareApp => 'Поделиться One Dialer';
+
+  @override
+  String shareAppText(String url) {
+    return 'Попробуйте One Dialer — бесплатное приложение для звонков без рекламы: $url';
+  }
 
   @override
   String get helpFeedback => 'Справка и отзывы';
@@ -1441,6 +1510,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appearance => 'Оформление';
 
   @override
+  String get lagSuggestMessage =>
+      'One Dialer тормозит на этом телефоне. С меньшим числом эффектов он работает плавно. Это можно изменить в разделе Настройки › Отображение и эффекты.';
+
+  @override
+  String get reduce => 'Уменьшить';
+
+  @override
   String get reduceVisualEffects => 'Меньше визуальных эффектов';
 
   @override
@@ -1459,10 +1535,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get displaySizeLarger => 'Крупнее';
 
   @override
-  String get displaySizeApp => 'Приложение';
+  String get displaySizeApp => 'Размер приложения';
 
   @override
-  String get displaySizeNavBar => 'Панель навигации';
+  String get displaySizeNavBar => 'Размер панели навигации';
 
   @override
   String get reduceVisualEffectsSubtitle =>
@@ -1511,8 +1587,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get splashIcon => 'Значок на экране запуска';
 
   @override
-  String get splashIconSubtitle =>
-      'Отключите для пустого экрана запуска, если на главном экране другой значок';
+  String get splashIconSubtitle => 'Выкл.: пустой экран при запуске';
 
   @override
   String get liquidGlassOn => 'Жидкое стекло';
@@ -1696,7 +1771,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get feedbackQuestion => 'Задать вопрос';
 
   @override
+  String get feedbackBugBody =>
+      'Что произошло?\n\n\nЧто вы ожидали?\n\n\nКак это повторить, по шагам:\n\n\nЭто происходит каждый раз?\n\n\nЗапись экрана или скриншот очень помогут.';
+
+  @override
   String get developer => 'Разработчик';
+
+  @override
+  String get joinDiscord => 'Присоединиться к Discord One Dialer';
+
+  @override
+  String get joinDiscordSubtitle => 'Помощь, ошибки, идеи и новости';
 
   @override
   String get downloadStopped =>
@@ -1968,9 +2053,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Контакты, которые автозапись всегда пропускает';
 
   @override
-  String get storage => 'Хранилище';
-
-  @override
   String get storageUsed => 'Занято';
 
   @override
@@ -2019,7 +2101,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get navBarGlassSubtitle =>
-      'Полное преломление выглядит лучше всего; Лёгкий плавнее на медленных телефонах';
+      'Полное преломление красивее; Лёгкий плавнее';
 
   @override
   String get tapRecentCallSubtitle =>
@@ -2031,14 +2113,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get answerButtonsSubtitle =>
-      'Способ ответа, эффекты, фото звонящего и фон';
+      'Способ ответа, эффекты, подписи, фото, фон';
 
   @override
   String get incomingCallsSubtitle =>
-      'Стиль звонка, объявление, вспышка, Live Update';
+      'Баннер или во весь экран, объявление, вспышка';
 
   @override
-  String get answerEndCallsSubtitle => 'Автоответ, ответ по SMS, динамик';
+  String get answerEndCallsSubtitle =>
+      'Вибрация, автоответ, ответы по SMS, динамик';
 
   @override
   String get sectionCalls => 'Вызовы';
@@ -2047,13 +2130,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sectionMakingCalls => 'Исходящие вызовы';
 
   @override
-  String get sectionBlocking => 'Блокировка и определение номера';
+  String get sectionBlocking => 'Конфиденциальность и блокировка';
 
   @override
   String get sectionDisplay => 'Отображение';
 
   @override
   String get sectionSystem => 'Контакты и система';
+
+  @override
+  String get androidSettings => 'Настройки Android';
+
+  @override
+  String get callRecordingSubtitle => 'Автозапись, записи, автоудаление';
+
+  @override
+  String get blockAndFilterSubtitle =>
+      'Чёрный список, неизвестные и скрытые номера';
+
+  @override
+  String get contactsSettingsSubtitle =>
+      'Какие контакты показывать, синхронизация Google';
+
+  @override
+  String get androidSettingsSubtitle =>
+      'Уведомления, приложения по умолчанию, оператор';
 
   @override
   String get searchSettings => 'Поиск настроек';
@@ -2131,7 +2232,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backUpRestoreSubtitle =>
-      'Настройки, заметки и фоны вызовов в одном файле на этом телефоне';
+      'Настройки, заметки и фоны вызовов в одном файле';
 
   @override
   String get backUpNow => 'Создать копию';
@@ -2148,8 +2249,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get restoreBackup => 'Восстановить';
 
   @override
-  String get restoreBackupSubtitle =>
-      'Выберите файл копии; Файлы откроются в папке Документы';
+  String get restoreBackupSubtitle => 'Выберите файл копии';
 
   @override
   String get autoBackup => 'Автокопирование';
@@ -2182,7 +2282,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupFootnote =>
-      'В копии хранятся настройки, быстрый набор, заметки к вызовам и фоны вызовов с фото. Это один файл, который заменяется при каждом копировании, поэтому он не заполнит память. Автокопирование выполняется при открытии One Dialer или после завершения вызова.';
+      'Настройки, быстрый набор, заметки и фоны вызовов с фото в одном файле, который заменяется при каждом копировании. Автокопирование — при открытии One Dialer или после вызова.';
 
   @override
   String get backedUp => 'Копия создана';
@@ -2214,6 +2314,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Входящие вызовы показываются только в панели уведомлений. На следующей странице включите полноэкранные уведомления для One Dialer. Если уже включено, выключите и включите снова.';
 
   @override
+  String get xiaomiPopupsAsk =>
+      'Входящие вызовы не могут открыть экран вызова. На следующей странице в разделе «Другие разрешения» разрешите «Экран блокировки» и «Всплывающие окна в фоновом режиме».';
+
+  @override
   String get notNow => 'Не сейчас';
 
   @override
@@ -2227,7 +2331,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get vipRingSubtitle =>
-      'Вызовы от VIP звонят, даже если телефон в режиме Без звука или Вибрация, затем режим возвращается';
+      'Звонок даже в режиме Без звука или Вибрация, затем режим вернётся';
 
   @override
   String get vipFavourites => 'Включить избранные';
@@ -2247,7 +2351,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get vipDndHint =>
-      'Когда включён режим Не беспокоить, Android сам решает, кто может звонить: разрешите избранные контакты в настройках Не беспокоить.';
+      'При включённом режиме Не беспокоить разрешите избранные контакты в его настройках.';
 
   @override
   String get rowCallButton => 'Кнопка вызова в строках';
@@ -2278,7 +2382,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get quickCalling => 'Быстрый вызов';
 
   @override
-  String get quickCallingSubtitle => 'Нажатие, кнопка вызова и свайп в строках';
+  String get quickCallingSubtitle => 'Что делает нажатие или свайп по вызову';
 
   @override
   String get useRecentSim => 'Недавняя SIM';
@@ -2302,10 +2406,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get keypadSimButtonsOneSim => 'Только на телефонах с двумя SIM';
 
   @override
+  String get simpleKeypad => 'Простая клавиатура';
+
+  @override
+  String get keypadStyleButtons => 'Кнопки';
+
+  @override
+  String get keypadStyleSimple => 'Простая';
+
+  @override
   String get keypadSettings => 'Клавиатура';
 
   @override
-  String get keypadSettingsSubtitle => 'Две кнопки вызова, быстрый набор';
+  String get keypadSettingsSubtitle =>
+      'Две кнопки вызова, простая клавиатура, быстрый набор';
 
   @override
   String get phoneDefaultSim => 'SIM по умолчанию в телефоне';
@@ -2325,12 +2439,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get callButtonLit => 'Зелёный круг';
-
-  @override
-  String get callsAndContactsRows => 'Строки в Вызовах и Контактах';
-
-  @override
-  String get callsRows => 'Строки в Вызовах';
 
   @override
   String get tapAlreadyCalls => 'Нажатие на вызов уже звонит';
@@ -2456,25 +2564,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get blockCalls => 'Блокировка вызовов';
 
   @override
-  String get blockMessages => 'Блокировка сообщений';
-
-  @override
-  String get blockMessagesUnavailable =>
-      'One Dialer не является приложением для сообщений, поэтому не может их блокировать. Блокировка вызовов, чёрный и белый списки работают как прежде.';
-
-  @override
   String get blocklist => 'Чёрный список';
 
   @override
-  String get blocklistSubtitle =>
-      'Вызовы с номеров из чёрного списка будут блокироваться.';
+  String get blocklistSubtitle => 'Номера, которые всегда блокируются';
 
   @override
   String get allowlist => 'Белый список';
 
   @override
-  String get allowlistSubtitle =>
-      'Вызовы с номеров из белого списка не будут блокироваться.';
+  String get allowlistSubtitle => 'Номера, которые никогда не блокируются';
 
   @override
   String get none => 'Нет';
@@ -2554,4 +2653,109 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get mergeGroupsMessage =>
       'Каждая группа станет одним контактом со всеми номерами и данными.';
+
+  @override
+  String get privacySecurity => 'Конфиденциальность и безопасность';
+
+  @override
+  String get privacySecuritySubtitle => 'Блокировка приложения, личный сейф';
+
+  @override
+  String get appLock => 'Блокировка приложения';
+
+  @override
+  String get appLockSubtitle =>
+      'Запрашивать отпечаток, лицо или блокировку экрана при открытии One Dialer';
+
+  @override
+  String get appLockNeedsScreenLock =>
+      'Сначала установите блокировку экрана в настройках телефона';
+
+  @override
+  String get appLockCalls =>
+      'Звонки поступают, и на них можно ответить, даже когда приложение заблокировано.';
+
+  @override
+  String get lockAfter => 'Блокировать';
+
+  @override
+  String get lockImmediately => 'Сразу';
+
+  @override
+  String get lockAfterOneMinute => 'Через 1 минуту';
+
+  @override
+  String get lockAfterFiveMinutes => 'Через 5 минут';
+
+  @override
+  String get appLocked => 'One Dialer заблокирован';
+
+  @override
+  String get unlock => 'Разблокировать';
+
+  @override
+  String get unlockOneDialer => 'Разблокировать One Dialer';
+
+  @override
+  String get privateVault => 'Личный сейф';
+
+  @override
+  String get privateVaultSubtitle =>
+      'Контакты и звонки, которые видит только One Dialer';
+
+  @override
+  String get unlockPrivateVault => 'Разблокировать личный сейф';
+
+  @override
+  String get moveToVault => 'Переместить в личный сейф';
+
+  @override
+  String moveToVaultTitle(String name) {
+    return 'Переместить $name в личный сейф?';
+  }
+
+  @override
+  String get moveToVaultMessage =>
+      'Контакт и история звонков с ним уйдут из контактов и журнала звонков телефона, и другие приложения их не увидят. Его звонки по-прежнему звонят и показывают имя.';
+
+  @override
+  String get move => 'Переместить';
+
+  @override
+  String get movedToVault => 'Перемещено в личный сейф';
+
+  @override
+  String get moveOutOfVault => 'Вернуть в контакты';
+
+  @override
+  String get movedOutOfVault => 'Возвращено в контакты';
+
+  @override
+  String get couldNotOpenVault => 'Не удалось обновить личный сейф';
+
+  @override
+  String get deleteFromVaultMessage =>
+      'Контакт и его звонки будут удалены из сейфа навсегда.';
+
+  @override
+  String get vaultEmpty =>
+      'Личных контактов пока нет. Откройте контакт и выберите ⋮ › Переместить в личный сейф.';
+
+  @override
+  String get vaultCalls => 'История звонков';
+
+  @override
+  String get vaultImport => 'Импорт в сейф';
+
+  @override
+  String get vaultExportMessage =>
+      'Экспортированный файл не зашифрован: любой, у кого он есть, сможет прочитать эти контакты.';
+
+  @override
+  String get vaultUninstallNote =>
+      'Сейф хранится только на этом телефоне в зашифрованном виде и не попадает в резервные копии. Удаление One Dialer или очистка его данных удалит сейф, поэтому сначала экспортируйте его.';
+
+  @override
+  String get appLockedHint =>
+      'Откройте с помощью отпечатка, лица или блокировки экрана';
 }

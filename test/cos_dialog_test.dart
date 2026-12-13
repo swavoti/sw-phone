@@ -27,7 +27,7 @@ void main() {
     final context = await open(tester);
     var result = showCosConfirm(context, message: 'Delete it?', confirmLabel: 'Delete', destructive: true);
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.text('Delete')).style!.color, OneUITheme.accentRed);
+    expect(tester.widget<Text>(find.text('Delete')).style!.color, context.palette.error);
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(await result, isTrue);

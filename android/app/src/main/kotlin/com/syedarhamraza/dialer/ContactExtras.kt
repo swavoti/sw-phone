@@ -21,11 +21,24 @@ import java.io.ByteArrayOutputStream
 /** Contact details the contacts package doesn't cover: messaging apps, linked accounts, unlink, ringtone. */
 object ContactExtras {
 
-    /** Messaging apps that add rows to contacts, shown on the contact page like Samsung. */
-    private val APPS = listOf(
-        // (label, package, mimetype of the "Message" row)
-        Triple("WhatsApp", "com.whatsapp", "vnd.android.cursor.item/vnd.com.whatsapp.profile"),
-        Triple("WhatsApp Business", "com.whatsapp.w4b", "vnd.android.cursor.item/vnd.com.whatsapp.w4b.profile"),
+    /**
+     * A messaging app that adds rows to contacts: its "Message" row's [mime], and [link], the app's own
+     * click-to-chat link that the international digits complete (opens a chat with no row at all).
+     */
+    data class ChatApp(val label: String, val pkg: String, val mime: String, val link: String) {
+        fun linkFor(digits: String) = "$link$digits"
+
+        /** WhatsApp's row keeps the number in its jid; Telegram's holds a user id instead. */
+        val rowHasNumber get() = link.startsWith("https://wa.me/")
+    }
+
+    /** Messaging apps shown on the contact page like Samsung, and on the keypad for a typed number. */
+    val APPS = listOf(
+        ChatApp("WhatsApp", "com.whatsapp", "vnd.android.cursor.item/vnd.com.whatsapp.profile", "https://wa.me/"),
+        ChatApp("WhatsApp Business", "com.whatsapp.w4b", "vnd.android.cursor.item/vnd.com.whatsapp.w4b.profile", "https://wa.me/"),
+        // Telegram's contact sync (DrKLO/Telegram ContactsController); t.me/+<number> opens only if they let
+        // others find them by number, else Telegram says so itself.
+        ChatApp("Telegram", "org.telegram.messenger", "vnd.android.cursor.item/vnd.org.telegram.messenger.android.profile", "https://t.me/+"),
     )
 
     /**
@@ -60,45 +73,151 @@ object ContactExtras {
 
     const val MEET_VIDEO = "vnd.android.cursor.item/com.google.android.apps.tachyon.phone.meet"
 
-    /** One row per installed app with a chat entry for this contact: label, dataId, mimeType, icon (PNG). */
+    /**
+     * One row per installed app with a chat entry for this contact: label, dataId, mimeType, icon (PNG).
+     * When the app keeps no rows at all (WhatsApp without contacts access writes none), the row has a
+     * null dataId and the chat opens by number ([openData]).
+     */
     fun messagingApps(context: Context, contactId: String): List<Map<String, Any?>> {
         val out = mutableListOf<Map<String, Any?>>()
-        for ((label, pkg, mime) in APPS) {
-            val dataId = context.contentResolver.query(
-                Data.CONTENT_URI, arrayOf(Data._ID),
-                "${Data.CONTACT_ID} = ? AND ${Data.MIMETYPE} = ?", arrayOf(contactId, mime), null,
-            )?.use { c -> if (c.moveToFirst()) c.getLong(0) else null } ?: continue
-            // A synced row (Meet's, from the Google account) stays when its app is missing or disabled,
-            // and tapping it opened nothing (NO_APP on vivo): show only rows the app can open.
-            val view = Intent(Intent.ACTION_VIEW).setDataAndType(ContentUris.withAppendedId(Data.CONTENT_URI, dataId), mime)
-            if (context.packageManager.queryIntentActivities(view.setPackage(pkg), 0).isEmpty()) continue
+        for (app in APPS) {
+            val (label, pkg, mime) = app
+            val dataId = rowFor(context, contactId, mime)?.first
+            if (dataId == null) {
+                if (hasAnyRow(context, mime) || numberDigits(context, contactId) == null) continue
+                if (pinnedLink(context, app, "1") == null) continue
+            } else {
+                // A synced row (Meet's, from the Google account) stays when its app is missing or disabled,
+                // and tapping it opened nothing (NO_APP on vivo): show only rows the app can open.
+                val view = Intent(Intent.ACTION_VIEW).setDataAndType(ContentUris.withAppendedId(Data.CONTENT_URI, dataId), mime)
+                if (context.packageManager.queryIntentActivities(view.setPackage(pkg), 0).isEmpty()) continue
+            }
             out += mapOf("label" to label, "dataId" to dataId, "mimeType" to mime, "icon" to appIcon(context, pkg))
         }
         return out
     }
 
+    /** The contact's [mimeType] row now: its id and data1 (WhatsApp's jid, `<digits>@s.whatsapp.net`). */
+    private fun rowFor(context: Context, contactId: String, mimeType: String): Pair<Long, String?>? =
+        context.contentResolver.query(
+            Data.CONTENT_URI, arrayOf(Data._ID, Data.DATA1),
+            "${Data.CONTACT_ID} = ? AND ${Data.MIMETYPE} = ?", arrayOf(contactId, mimeType), null,
+        )?.use { c -> if (c.moveToFirst()) c.getLong(0) to c.getString(1) else null }
+
+    private fun hasAnyRow(context: Context, mimeType: String): Boolean =
+        context.contentResolver.query(Data.CONTENT_URI, arrayOf(Data._ID), "${Data.MIMETYPE} = ?", arrayOf(mimeType), null)
+            ?.use { it.moveToFirst() } == true
+
+    /** The digits of a WhatsApp jid (`923001234567@s.whatsapp.net` → `923001234567`), else null. */
+    fun jidDigits(jid: String?): String? =
+        jid?.substringBefore('@', "")?.takeIf { it.length >= 6 && it.all(Char::isDigit) }
+
+    /** The contact's first number in international digits (no +), for a chat app's link. */
+    private fun numberDigits(context: Context, contactId: String): String? {
+        val number = context.contentResolver.query(
+            Phone.CONTENT_URI, arrayOf(Phone.NUMBER), "${Phone.CONTACT_ID} = ?", arrayOf(contactId),
+            "${Phone.IS_SUPER_PRIMARY} DESC",
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: return null
+        return e164Digits(context, number)
+    }
+
     /**
-     * Opens a contact data row (e.g. WhatsApp's chat) the way Contacts apps do, in the app that owns
-     * it: other apps (SHAREit) claim these links too, and WhatsApp opened from that chooser closed at once.
-     * Its exact activity, not just its package: with vivo's App Clone the package matches the clone too,
-     * and Android asked which WhatsApp to use.
+     * [number] in international digits (no +), placed by the network's country, else the SIM's: no
+     * country-code question. Null when it can't be placed (too short, a code, an unknown country).
      */
-    fun openData(context: Context, dataId: Long, mimeType: String) {
-        val uri = ContentUris.withAppendedId(Data.CONTENT_URI, dataId)
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeType).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        // The row's account type is its app's package (WhatsApp, Telegram, Meet...).
-        val owner = APPS.firstOrNull { it.third == mimeType }?.second
-            ?: context.contentResolver.query(uri, arrayOf(RawContacts.ACCOUNT_TYPE), null, null, null)
+    fun e164Digits(context: Context, number: String): String? {
+        val tm = context.getSystemService(android.telephony.TelephonyManager::class.java)
+        val iso = (tm?.networkCountryIso?.takeIf { it.isNotEmpty() } ?: tm?.simCountryIso)?.uppercase()
+        val e164 = iso?.let { android.telephony.PhoneNumberUtils.formatNumberToE164(number, it) }
+            ?: number.takeIf { it.trim().startsWith("+") }
+        return e164?.filter(Char::isDigit)?.takeIf { it.length >= 6 }
+    }
+
+    /** [app]'s chat link for [digits], pinned to the app itself (no chooser, no App Clone prompt), or null. */
+    private fun pinnedLink(context: Context, app: ChatApp, digits: String): Intent? =
+        pinned(context, Intent(Intent.ACTION_VIEW, Uri.parse(app.linkFor(digits))).setPackage(app.pkg))
+
+    /** The installed chat apps that can open a chat with the typed [number]: label, pkg, icon (PNG). */
+    fun chatAppsForNumber(context: Context, number: String): List<Map<String, Any?>> {
+        if (e164Digits(context, number) == null) return emptyList()
+        return APPS.filter { pinnedLink(context, it, "1") != null }
+            .map { mapOf("label" to it.label, "pkg" to it.pkg, "icon" to appIcon(context, it.pkg)) }
+    }
+
+    /** Opens [pkg]'s chat with the typed [number] by its link; [done] says whether it opened. */
+    fun openChatByNumber(context: Context, number: String, pkg: String, done: (Boolean) -> Unit) {
+        val app = APPS.firstOrNull { it.pkg == pkg }
+        val digits = e164Digits(context, number)
+        val intent = if (app != null && digits != null) pinnedLink(context, app, digits) else null
+        launchChecked(context, listOfNotNull(intent), done)
+    }
+
+    /** [intent] pinned to its activity in this user only: the clone's copy lives in another profile. */
+    private fun pinned(context: Context, intent: Intent): Intent? =
+        context.packageManager.queryIntentActivities(intent, 0).firstOrNull()?.activityInfo
+            ?.let { Intent(intent).setClassName(it.packageName, it.name) }
+
+    /** The activity in front, to launch from and to check that a launch took ([launchChecked]). */
+    var front: java.lang.ref.WeakReference<io.flutter.embedding.android.FlutterActivity>? = null
+
+    /**
+     * Opens a contact's app row (WhatsApp's chat or video call, Telegram, Meet...) the way Contacts
+     * apps do, in the app that owns it, then calls [done] with whether something opened.
+     * - The row is read again now: WhatsApp rewrites its rows when it resyncs, so the page's [dataId] can be gone.
+     * - WhatsApp chats open by wa.me (WhatsApp's own click-to-chat; needs no row), then by the row.
+     * - Its exact activity in this user, not just its package: other apps (SHAREit) claim these links,
+     *   and with vivo's App Clone the package matches the clone too, so Android asked which one.
+     * - The row's launch once more when one didn't take (vivo dropped first taps).
+     */
+    fun openData(context: Context, contactId: String?, dataId: Long?, mimeType: String, done: (Boolean) -> Unit) {
+        val row = contactId?.let { rowFor(context, it, mimeType) } ?: dataId?.let { it to null }
+        val app = APPS.firstOrNull { it.mime == mimeType }
+        val chatApp = app?.pkg
+        val owner = chatApp ?: row?.let { (id, _) ->
+            // The row's account type is its app's package (WhatsApp, Telegram, Meet...).
+            context.contentResolver.query(ContentUris.withAppendedId(Data.CONTENT_URI, id), arrayOf(RawContacts.ACCOUNT_TYPE), null, null, null)
                 ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        val target = Intent(intent).setPackage(owner)
-        // Only this user's activities: the clone's copy lives in another profile.
-        context.packageManager.queryIntentActivities(target, 0).firstOrNull()?.activityInfo
-            ?.let { target.setClassName(it.packageName, it.name) }
-        try {
-            context.startActivity(target)
-        } catch (_: android.content.ActivityNotFoundException) {
-            context.startActivity(intent) // the owner can't open it itself; let Android pick
         }
+        val byLink = app?.let {
+            (row?.second?.takeIf { _ -> it.rowHasNumber }?.let(::jidDigits) ?: contactId?.let { id -> numberDigits(context, id) })
+                ?.let { digits -> pinnedLink(context, it, digits) }
+        }
+        val byRow = mutableListOf<Intent>()
+        if (row != null) {
+            val view = Intent(Intent.ACTION_VIEW).setDataAndType(ContentUris.withAppendedId(Data.CONTENT_URI, row.first), mimeType)
+            // Android's pick only when the owner can't open it itself: it would ask which WhatsApp (the clone).
+            pinned(context, Intent(view).setPackage(owner))?.let { byRow += it; byRow += Intent(it) } ?: byRow.add(view)
+        }
+        // WhatsApp's link first (its rows go stale on resync); any other app's own row first, since
+        // Telegram's opens their chat even when they hide their number, which its link can't.
+        val intents = if (app?.rowHasNumber == true) listOfNotNull(byLink) + byRow else byRow + listOfNotNull(byLink)
+        launchChecked(context, intents, done)
+    }
+
+    /**
+     * Starts the first of [intents] from the activity in front; when that activity is back in front
+     * 900 ms later (the launch was dropped, or the app's trampoline closed at once), the next one.
+     * shortcut: a fixed 900 ms; a slower cold start still counts as opened since we paused (no double open).
+     */
+    private fun launchChecked(context: Context, intents: List<Intent>, done: (Boolean) -> Unit) {
+        val intent = intents.firstOrNull()?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return done(false)
+        val activity = front?.get()?.takeIf { it.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) }
+        val started = try {
+            (activity ?: context).startActivity(intent)
+            true
+        } catch (_: android.content.ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+        android.util.Log.i("OpenApp", "${intent.component ?: intent.`package` ?: "any"} ${intent.data?.scheme} started=$started left=${intents.size - 1}")
+        val rest = intents.drop(1)
+        if (!started) return launchChecked(context, rest, done)
+        if (activity == null) return done(true)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            val back = activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+            if (back && rest.isNotEmpty()) launchChecked(context, rest, done) else done(!back)
+        }, 900)
     }
 
     /** The raw contacts (one per account) linked into this contact: id, name, account type and name. */

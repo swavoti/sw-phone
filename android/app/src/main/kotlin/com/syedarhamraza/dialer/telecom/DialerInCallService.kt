@@ -1,9 +1,12 @@
 package com.syedarhamraza.dialer.telecom
 
+import android.app.ActivityManager
 import android.app.KeyguardManager
-import android.media.AudioAttributes
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -13,13 +16,11 @@ import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
 import android.telecom.VideoProfile
-import android.speech.tts.TextToSpeech
+import androidx.core.content.ContextCompat
 import io.flutter.FlutterInjector
-import java.util.concurrent.Executors
-import com.syedarhamraza.dialer.AppLanguage
+import io.flutter.embedding.engine.FlutterEngineCache
 import com.syedarhamraza.dialer.InCallActivity
 import com.syedarhamraza.dialer.InCallEngine
-import com.syedarhamraza.dialer.R
 
 /**
  * Telecom binds to this service for every call once the app holds the default dialer role.
@@ -27,12 +28,8 @@ import com.syedarhamraza.dialer.R
  * surfaces the UI; the screens themselves live in Flutter.
  */
 class DialerInCallService : InCallService() {
-    private companion object {
-        const val ANNOUNCE_EVERY_MS = 6000L
-    }
-
-
     private var proximityLock: PowerManager.WakeLock? = null
+    private var pocketGuard = false
     private val handler = Handler(Looper.getMainLooper())
     private val onCallsChanged = {
         CallNotifications.updateOngoing(this, CallManager.all())
@@ -40,14 +37,36 @@ class DialerInCallService : InCallService() {
         RecorderCompanion.onCallsChanged(this)
     }
 
+    /**
+     * Unlocked while a call still rings with nothing on screen: the phone kept the lock screen's
+     * call screen from opening (Xiaomi's Show on Lock screen, a refused full-screen intent), and
+     * its notification went up locked, with no banner. Pop it up now, as an unlocked ring would.
+     */
+    private val onUnlocked = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (InCallActivity.isFullScreen || InCallActivity.isOpening) return
+            val (id, call) = CallManager.all().firstOrNull { CallManager.stateOf(it.second) == Call.STATE_RINGING } ?: return
+            val service = this@DialerInCallService
+            val openScreen = CallPrefs.read(service)["incomingStyle"] == "full" || !CallNotifications.popsUp(service, unlocked = true)
+            CallNotifications.showIncoming(service, id, call, screenOpening = openScreen)
+            if (openScreen) {
+                InCallActivity.start(service)
+                fallBackToBanner(id, call, secondChance = true)
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         CallManager.service = this
+        // A crash mid-announcement can't leave the ring volume lowered.
+        CallAnnouncer.restoreVolume(this)
         // Telecom binds before the first call: load Flutter's native library and snapshot in the
         // background now, so building the call screen's engine on a cold process waits less.
         FlutterInjector.instance().flutterLoader().startInitialization(applicationContext)
         CallManager.addListener(onCallsChanged)
         RecorderCompanion.watch(this)
+        ContextCompat.registerReceiver(this, onUnlocked, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
         val power = getSystemService(PowerManager::class.java)
         if (power.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
             proximityLock = power.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "dialer:proximity")
@@ -56,12 +75,11 @@ class DialerInCallService : InCallService() {
 
     override fun onDestroy() {
         CallFlash.stop()
+        CallAnnouncer.release(this)
         handler.removeCallbacksAndMessages(null)
-        // Runs after the service is gone; never let a late unbind take the process down with it.
-        onTts { runCatching { shutdown() } }
-        ttsThread.shutdown()
         CallManager.removeListener(onCallsChanged)
         RecorderCompanion.unwatch(this)
+        unregisterReceiver(onUnlocked)
         CallManager.service = null
         CallNotifications.cancelIncoming(this)
         CallNotifications.cancelOngoing(this)
@@ -70,27 +88,40 @@ class DialerInCallService : InCallService() {
     }
 
     override fun onCallAdded(call: Call) {
+        // Before the call is added: its notification may turn the screen on.
+        pocketGuard = !getSystemService(PowerManager::class.java).isInteractive
         val id = CallManager.onCallAdded(call)
         if (CallManager.stateOf(call) == Call.STATE_RINGING) {
             val prefs = CallPrefs.read(this)
-            // Incoming: a full-screen notification is the only reliable way to open UI from the background.
-            // Settings › Full screen opens the call screen while unlocked too, instead of a banner.
-            val openScreen = prefs["incomingStyle"] == "full" && !InCallActivity.isFullScreen &&
-                getSystemService(PowerManager::class.java).isInteractive &&
+            // Incoming: the ringing notification puts it on screen (a banner, or over the lock screen
+            // the call screen). Settings › Full screen opens the call screen while unlocked instead,
+            // and so does any call the notification can't pop up for (notifications or their pop-up
+            // turned off, full-screen intents refused): it used to ring with nothing to answer.
+            val unlocked = getSystemService(PowerManager::class.java).isInteractive &&
                 !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+            // vivo's SystemUI hides an app's island while that app is in front, so with One Dialer
+            // open a ringing call opens the call screen, as vivo's island card would have popped.
+            val islandHidden = unlocked && CallNotifications.islandOn(this) && appInFront()
+            val openScreen = !InCallActivity.isFullScreen &&
+                ((prefs["incomingStyle"] == "full" && unlocked) || islandHidden || !CallNotifications.popsUp(this, unlocked))
+            CallOpenTrace.begin(
+                id, createdAt = call.details.creationTimeMillis, style = prefs["incomingStyle"].toString(),
+                // Locked, the full-screen intent opens it in either style.
+                screenExpected = openScreen || (!unlocked && !InCallActivity.isFullScreen), locked = !unlocked,
+                engineCold = !FlutterEngineCache.getInstance().contains(InCallEngine.ID),
+                mainEngine = com.syedarhamraza.dialer.MainEngine.running,
+                screenOff = pocketGuard,
+            )
             CallNotifications.showIncoming(this, id, call, screenOpening = openScreen)
+            CallOpenTrace.mark("notified")
+            CallOpenTrace.recordState(this)
             CallFlash.start(this)
             if (openScreen) {
                 InCallActivity.start(this)
-                // If Android blocked the start, ring with the banner after all rather than silently.
-                handler.postDelayed({
-                    if (!InCallActivity.isFullScreen && CallManager.idOf(call) != null &&
-                        CallManager.stateOf(call) == Call.STATE_RINGING
-                    ) CallNotifications.showIncoming(this, id, call)
-                }, 1500)
+                CallOpenTrace.mark("start_requested")
+                fallBackToBanner(id, call, secondChance = true)
             }
-            val announce = prefs["announceCalls"]
-            if (announce == "always" || (announce == "headset" && headsetConnected())) announce(call)
+            CallAnnouncer.start(this, call)
             if (prefs["autoAnswer"] == true && CallManager.all().size == 1 && headsetConnected()) {
                 handler.postDelayed({
                     if (CallManager.idOf(call) != null && CallManager.stateOf(call) == Call.STATE_RINGING) {
@@ -104,15 +135,37 @@ class DialerInCallService : InCallService() {
         // Warm the call screen's Flutter engine only now: building it (~0.5 s on a cold start) used
         // to hold up the ringing notification while vivo's flash and edge glow already ran.
         InCallEngine.ensure(this)
+        CallOpenTrace.mark("engine_ready")
+    }
+
+    /** If Android blocked the call screen, ring with the banner after all rather than silently. */
+    private fun fallBackToBanner(id: String, call: Call, secondChance: Boolean) {
+        handler.postDelayed({
+            if (InCallActivity.isFullScreen || CallManager.idOf(call) == null ||
+                CallManager.stateOf(call) != Call.STATE_RINGING
+            ) return@postDelayed
+            // Created but not shown yet (a slow phone): another wait, not a banner over it.
+            if (secondChance && InCallActivity.isOpening) {
+                fallBackToBanner(id, call, secondChance = false)
+            } else {
+                CallOpenTrace.mark("fallback_banner")
+                CallNotifications.showIncoming(this, id, call)
+            }
+        }, 1500)
     }
 
     override fun onCallRemoved(call: Call) {
+        CallOpenTrace.ringingEnded(CallManager.idOf(call))
         CallManager.onCallRemoved(call)
         if (CallManager.all().none { (_, c) -> CallManager.stateOf(c) == Call.STATE_RINGING }) {
             CallFlash.stop()
+            CallAnnouncer.stop(this)
             VipRing.restore(this)
         }
         if (!CallManager.hasCalls) {
+            // Telecom writes the call log a moment after the call ends; then the vault takes its calls.
+            val app = applicationContext
+            android.os.Handler(mainLooper).postDelayed({ Thread { Vault.sweepCallLog(app) }.start() }, 3_000)
             CallNotifications.cancelIncoming(this)
             // The app ran: a good moment for a due auto backup (never during a call).
             com.syedarhamraza.dialer.AutoBackup.runIfDue(this)
@@ -122,7 +175,8 @@ class DialerInCallService : InCallService() {
     /** Settings › Answer/End calls: a buzz on answer and hang-up, and the speaker on answer. */
     fun onStateChanged(call: Call, from: Int?, to: Int) {
         if (from == Call.STATE_RINGING) {
-            onTts { stop() }
+            CallOpenTrace.ringingEnded(CallManager.idOf(call))
+            CallAnnouncer.stop(this)
             CallFlash.stop()
             if (CallManager.all().none { (_, c) -> CallManager.stateOf(c) == Call.STATE_RINGING }) VipRing.restore(this)
         }
@@ -138,51 +192,13 @@ class DialerInCallService : InCallService() {
         ) setAudioRoute(CallAudioState.ROUTE_SPEAKER)
     }
 
-    @Volatile private var tts: TextToSpeech? = null
-
-    // TextToSpeech calls block on the speech engine (3 s seen on a MediaTek OPPO), so never on the main thread.
-    private val ttsThread = Executors.newSingleThreadExecutor()
-
-    /** Called from the main thread only, so the shutdown check can't race. */
-    private fun onTts(action: TextToSpeech.() -> Unit) {
-        if (!ttsThread.isShutdown) ttsThread.execute { tts?.action() }
-    }
-
-    /** Settings › Announce incoming calls: says who's calling, every few seconds while it rings. */
-    private fun announce(call: Call) {
-        val details = call.details
-        val res = AppLanguage.localized(this).resources
-        val text = res.getString(
-            R.string.announce_calling,
-            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) details.contactDisplayName else null)
-                ?: details.callerDisplayName?.takeIf { it.isNotBlank() }
-                // Digit by digit, not "three billion…".
-                ?: details.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }?.toList()?.joinToString(" ")
-                ?: res.getString(R.string.unknown_caller),
-        )
-        val ringing = { CallManager.idOf(call) != null && CallManager.stateOf(call) == Call.STATE_RINGING }
-        val speak = object : Runnable {
-            override fun run() {
-                if (!ringing()) return
-                onTts { speak(text, TextToSpeech.QUEUE_FLUSH, null, "announce") }
-                handler.postDelayed(this, ANNOUNCE_EVERY_MS)
-            }
-        }
-        tts?.let { return speak.run() }
-        // Bound to the app, not this service: onDestroy's shutdown runs later on ttsThread, after
-        // Android already unbound the destroyed service's connections ("Service not registered").
-        tts = TextToSpeech(applicationContext) { status ->
-            if (status != TextToSpeech.SUCCESS) return@TextToSpeech
-            tts?.setAudioAttributes(
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
-            )
-            speak.run()
-        }
-    }
-
     private fun headsetConnected() = getSystemService(AudioManager::class.java)
         .getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { CallPrefs.isHeadset(it.type) }
+
+    /** The user silenced the ringer (a volume or power key): the announcement goes quiet too. */
+    override fun onSilenceRinger() {
+        CallAnnouncer.stop(this)
+    }
 
     /** TelecomManager.showInCallScreen (the return-to-call banner) lands here; without it nothing opens. */
     override fun onBringToForeground(showDialpad: Boolean) {
@@ -194,21 +210,36 @@ class DialerInCallService : InCallService() {
         CallManager.notifyChanged()
     }
 
-    /**
-     * Screen off at the ear: only for a live call on the earpiece, never while ringing, and only
-     * while the full call screen is up (not in vivo's island or a small floating window).
-     */
+    /** One of our activities is the one on screen. */
+    private fun appInFront() = ActivityManager.RunningAppProcessInfo().also {
+        ActivityManager.getMyMemoryState(it)
+    }.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+
+    /** Screen off at the ear; see [proximityWanted]. */
     fun updateProximity() {
         val lock = proximityLock ?: return
-        val states = CallManager.all().map { CallManager.stateOf(it.second) }
 
         @Suppress("DEPRECATION") // CallAudioState still reports the route on API 34+
-        val onEarpiece = callAudioState?.route?.let {
-            it == CallAudioState.ROUTE_EARPIECE || it == CallAudioState.ROUTE_WIRED_HEADSET
-        } ?: true
-        val wanted = InCallActivity.isFullScreen && onEarpiece && Call.STATE_RINGING !in states &&
-            states.any { it == Call.STATE_ACTIVE || it == Call.STATE_DIALING || it == Call.STATE_CONNECTING }
+        val onEarpiece = callAudioState?.route?.let { it == CallAudioState.ROUTE_EARPIECE } ?: true
+        // Settings › Proximity sensor; a change mid-call applies at the next route or state change.
+        val wanted = proximityWanted(
+            CallPrefs.read(this)["proximitySensor"] != false, onEarpiece,
+            CallManager.all().map { CallManager.stateOf(it.second) }, pocketGuard,
+        )
         if (wanted && !lock.isHeld) lock.acquire()
         if (!wanted && lock.isHeld) lock.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
     }
 }
+
+/**
+ * Whether the ear sensor runs, as in vivo's and Android's own phone apps: on the earpiece only (a
+ * wired headset, speaker or Bluetooth keeps the screen on), for a live call whether or not the call
+ * screen is up. While a call rings, only as a pocket guard: when the screen was already off as the
+ * call came in, a covered sensor keeps it off, so the phone can't be answered in a pocket.
+ */
+internal fun proximityWanted(enabled: Boolean, onEarpiece: Boolean, states: List<Int>, pocketGuard: Boolean): Boolean =
+    enabled && onEarpiece && if (Call.STATE_RINGING in states) {
+        pocketGuard
+    } else {
+        states.any { it == Call.STATE_ACTIVE || it == Call.STATE_DIALING || it == Call.STATE_CONNECTING }
+    }

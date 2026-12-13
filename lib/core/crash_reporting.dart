@@ -4,6 +4,7 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'diagnostics/lag_diagnostics.dart';
 
@@ -32,9 +33,10 @@ Future<void> initCrashReporting({String engine = 'main'}) async {
   await crashlytics.setCrashlyticsCollectionEnabled(enabled);
   // Analytics' own automatic events only (installs, sessions, engagement); the app logs none.
   await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(enabled);
-  FlutterError.onError = crashlytics.recordFlutterFatalError;
+  FlutterError.onError = (details) =>
+      crashlytics.recordFlutterFatalError(details.copyWith(exception: scrubForReport(details.exception)));
   PlatformDispatcher.instance.onError = (error, stack) {
-    crashlytics.recordError(error, stack, fatal: true);
+    crashlytics.recordError(scrubForReport(error), stack, fatal: true);
     return true;
   };
   await LagDiagnostics.instance.start(engine: engine, enabled: enabled);
@@ -48,8 +50,26 @@ void reportOnce(String key, Object error, StackTrace stack) {
   if (!_reported.add(key)) return;
   try {
     if (Firebase.apps.isEmpty) return;
-    unawaited(FirebaseCrashlytics.instance.recordError(error, stack, reason: key).catchError((_) {}));
+    unawaited(FirebaseCrashlytics.instance.recordError(scrubForReport(error), stack, reason: key).catchError((_) {}));
   } catch (_) {
     // Firebase isn't set up.
   }
 }
+
+/// Android's error messages can quote what the app handed it: a contact's address in a `geo:`
+/// link, an email, a phone number. The privacy policy keeps those on the phone, so a platform
+/// error is reported with them masked (its code and native stack stay).
+Object scrubForReport(Object error) => error is PlatformException
+    ? PlatformException(
+        code: error.code,
+        message: scrubText(error.message),
+        details: error.details is String ? scrubText(error.details as String) : null,
+        stacktrace: error.stacktrace,
+      )
+    : error;
+
+final _link = RegExp(r'\b(tel|sms|smsto|mailto|geo|content|https?|url):[^\s)}\]]+', caseSensitive: false);
+final _digits = RegExp(r'\+?\d[\d \-]{5,}\d');
+
+@visibleForTesting
+String? scrubText(String? text) => text?.replaceAllMapped(_link, (m) => '${m[1]}:…').replaceAll(_digits, '#');

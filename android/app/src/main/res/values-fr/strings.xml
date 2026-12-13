@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification and announcement text from the Kotlin layer. The Flutter UI's text is in lib/l10n/app_en.arb. -->
+<resources>
+    <string name="channel_incoming">Appels entrants</string>
+    <string name="channel_incoming_quiet">Appels entrants (silencieux)</string>
+    <string name="channel_ongoing">Appels en cours</string>
+    <string name="channel_missed">Appels manqués</string>
+    <string name="unknown">Inconnu</string>
+    <string name="conference_call">Conférence téléphonique</string>
+    <string name="unknown_caller">Appelant inconnu</string>
+    <string name="announce_calling">%1$s vous appelle</string>
+    <!-- Not shown: this file's language code (en, it, de...), so the call announcement picks a voice that speaks it. -->
+    <string name="tts_language">fr</string>
+    <string name="incoming_call">Appel entrant</string>
+    <string name="island_incoming">Entrant</string>
+    <string name="decline">Refuser</string>
+    <string name="answer">Répondre</string>
+    <string name="ongoing_call">Appel en cours</string>
+    <string name="on_hold">En attente</string>
+    <string name="calling_ellipsis">Appel…</string>
+    <string name="island_calling">Appel</string>
+    <string name="hang_up">Raccrocher</string>
+    <string name="speaker">Haut-parleur</string>
+    <string name="speaker_off">Haut-parleur désactivé</string>
+    <string name="missed_call">Appel manqué</string>
+    <string name="private_contact">Contact privé</string>
+    <plurals name="missed_calls">
+        <item quantity="one">%d appel manqué</item>
+        <item quantity="many">%d appels manqués</item>
+        <item quantity="other">%d appels manqués</item>
+    </plurals>
+    <string name="missed_latest">Dernier : %1$s</string>
+    <string name="call_back">Rappeler</string>
+    <string name="message">Message</string>
+    <!-- Android's default quick responses (Settings › Quick decline messages until edited). -->
+    <string-array name="quick_replies">
+        <item>Je ne peux pas répondre. Ça va ?</item>
+        <item>Je te rappelle tout de suite.</item>
+        <item>Je t\'appelle plus tard.</item>
+        <item>Je ne peux pas répondre. On se rappelle ?</item>
+    </string-array>
+</resources>

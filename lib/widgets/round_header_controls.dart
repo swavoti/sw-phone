@@ -2,11 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../app/layout.dart';
 import '../core/haptics/haptics.dart';
 import '../l10n/l10n.dart';
 import '../features/in_call/call_controls.dart';
 import '../theme/one_ui_theme.dart';
 import 'call_glass.dart';
+import 'one_ui_status_bar_scrim.dart';
 
 /// A header icon on its own round grey background (search, menu, cancel).
 class RoundIconButton extends StatelessWidget {
@@ -34,8 +36,8 @@ class RoundIconButton extends StatelessWidget {
   }
 }
 
-/// Segmented tabs in a grey pill (All | Missed), the selected one on a lighter thumb
-/// that slides between them.
+/// Segmented tabs in a grey pill (All | Missed), the selected one on a lighter thumb that
+/// moves like ColorOS 17's (see [thumbAt]).
 class FilterTabs extends StatefulWidget {
   const FilterTabs({
     super.key,
@@ -56,8 +58,42 @@ class FilterTabs extends StatefulWidget {
   /// False skips the backdrop blur ([CallGlass.blur]), for tabs on the plain page.
   final bool blur;
 
-  /// The thumb's spring; the floating menu's highlight moves on it too.
+  /// A springy curve, once the thumb's; the floating menu's highlight and the Calls and
+  /// Contacts headers still move on it.
   static Curve get thumbSpring => _FilterTabsState.thumbSpring;
+
+  /// How long a move of the thumb takes to settle.
+  static const thumbMove = Duration(milliseconds: 600);
+
+  // Fitted to a 120 fps ColorOS 17 recording (zero start velocity each).
+  static final _lead = GlassSpringCurve(
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 296, ratio: .86),
+    thumbMove,
+  );
+  static final _trail = GlassSpringCurve(
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 166, ratio: .92),
+    thumbMove,
+  );
+
+  /// The thumb [v] of the way through a move from edges [fromLeft]..[fromRight] to tab [to]
+  /// (edges in tab widths): its left and right edges, and how much of its height it's
+  /// squashed by. Like ColorOS 17's, its leading edge sets off first (half way at ~95 ms) and
+  /// the trailing one follows (a third of the way then), so it stretches toward the tab,
+  /// never more than a quarter tab, and lands with no swing. It squashes ~13% at once and
+  /// fills back out as its trailing edge arrives.
+  @visibleForTesting
+  static (double, double, double) thumbAt(double fromLeft, double fromRight, int to, double v) {
+    final rightwards = to > fromLeft;
+    final lead = _lead.transform(v), trail = _trail.transform(v);
+    var left = fromLeft + (to - fromLeft) * (rightwards ? trail : lead);
+    var right = fromRight + (to + 1 - fromRight) * (rightwards ? lead : trail);
+    const stretch = 1.25;
+    if (right - left > stretch) rightwards ? left = right - stretch : right = left + stretch;
+    final seconds = v * thumbMove.inMicroseconds / Duration.microsecondsPerSecond;
+    final squash =
+        .127 * Curves.easeOut.transform((seconds / .027).clamp(0.0, 1.0)) * ((1 - trail) / .3).clamp(0.0, 1.0);
+    return (left, right, squash);
+  }
 
   /// The pill's size for these [labels].
   static Size sizeFor(BuildContext context, List<String> labels) =>
@@ -94,20 +130,45 @@ class FilterTabs extends StatefulWidget {
   State<FilterTabs> createState() => _FilterTabsState();
 }
 
-class _FilterTabsState extends State<FilterTabs> {
+class _FilterTabsState extends State<FilterTabs> with SingleTickerProviderStateMixin {
   late int _index = widget.index;
+  late final _move = AnimationController(vsync: this, duration: FilterTabs.thumbMove, value: 1);
+
+  /// The thumb's edges, in tab widths, where the current move began.
+  late double _fromLeft = _index.toDouble(), _fromRight = _index + 1.0;
 
   @override
   void didUpdateWidget(FilterTabs oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.index != oldWidget.index) _index = widget.index;
+    if (widget.index != oldWidget.index && widget.index != _index) _moveTo(widget.index);
   }
 
-  /// Moves the highlight this frame and hands the (heavier) list change to the next,
-  /// so the slide starts without waiting on the rebuild.
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
+
+  (double, double, double) get _thumb => FilterTabs.thumbAt(_fromLeft, _fromRight, _index, _move.value);
+
+  /// Starts the thumb's move from wherever it is now (mid-move too).
+  void _moveTo(int i) {
+    final (left, right, _) = _thumb;
+    _fromLeft = left;
+    _fromRight = right;
+    setState(() => _index = i);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _move.value = 1;
+    } else {
+      _move.forward(from: 0);
+    }
+  }
+
+  /// On touch down, as ColorOS does: moves the highlight this frame and hands the (heavier)
+  /// list change to the next, so the move starts without waiting on the rebuild.
   void _select(int i) {
     if (i == _index) return;
-    setState(() => _index = i);
+    _moveTo(i);
     WidgetsBinding.instance.addPostFrameCallback((_) => widget.onChanged(i));
   }
 
@@ -115,19 +176,14 @@ class _FilterTabsState extends State<FilterTabs> {
   static const double _height = 48; // as tall as the round buttons
   static const double _inset = 4;
 
-  /// Springier than the call screen's toggle: it swings past the tab and settles back.
+  /// Springier than the call screen's toggle: swings past and settles back.
   static final thumbSpring = GlassSpringCurve(
     SpringDescription.withDampingRatio(mass: 1, stiffness: 260, ratio: .6),
     const Duration(milliseconds: 600),
   );
 
-  static const _thumb = RoundedSuperellipseBorder(
-    borderRadius: BorderRadius.all(Radius.circular(_height / 2 - _inset)),
-  );
-
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final tabWidth = FilterTabs._tabWidthFor(context, widget.labels);
     final content = Container(
       height: _height,
@@ -137,24 +193,16 @@ class _FilterTabsState extends State<FilterTabs> {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // Slid by a paint-only transform on its own layer, so the move doesn't
-            // re-lay out the pill or repaint the blur behind it each frame.
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: tabWidth,
+            // Painted on its own layer as it moves, so the move doesn't re-lay out the pill or
+            // repaint the blur behind it each frame.
+            Positioned.fill(
               child: RepaintBoundary(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: _index * tabWidth),
-                  duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 600),
-                  curve: thumbSpring,
-                  builder: (context, x, child) => Transform.translate(offset: Offset(x, 0), child: child),
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: context.palette.isLight ? const Color(0x14000000) : const Color(0x3DFFFFFF),
-                      shape: _thumb,
-                    ),
+                child: CustomPaint(
+                  painter: _ThumbPainter(
+                    this,
+                    _index,
+                    tabWidth,
+                    context.palette.isLight ? const Color(0x14000000) : const Color(0x3DFFFFFF),
                   ),
                 ),
               ),
@@ -167,6 +215,8 @@ class _FilterTabsState extends State<FilterTabs> {
                     selected: i == _index,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
+                      onTapDown: (_) => _select(i),
+                      // Accessibility's tap (a touch has already selected it on the way down).
                       onTap: () => _select(i),
                       child: SizedBox(
                         width: tabWidth,
@@ -193,6 +243,31 @@ class _FilterTabsState extends State<FilterTabs> {
     );
     return widget.bare ? content : CallGlass(radius: _height / 2, blur: widget.blur, child: content);
   }
+}
+
+class _ThumbPainter extends CustomPainter {
+  _ThumbPainter(this.tabs, this.index, this.tabWidth, this.color) : super(repaint: tabs._move);
+
+  final _FilterTabsState tabs;
+  final int index;
+  final double tabWidth;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final (left, right, squash) = tabs._thumb;
+    final inset = size.height * squash / 2;
+    final rect = Rect.fromLTRB(left * tabWidth, inset, right * tabWidth, size.height - inset);
+    final radius = math.min(_FilterTabsState._height / 2 - _FilterTabsState._inset, rect.shortestSide / 2);
+    canvas.drawPath(
+      RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(radius))).getOuterPath(rect),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ThumbPainter old) =>
+      old.index != index || old.tabWidth != tabWidth || old.color != color || old.tabs != tabs;
 }
 
 /// A selection-mode header pill's label (Cancel, Select all / Deselect all): ColorOS's text
@@ -388,7 +463,9 @@ class SubpageHeader extends StatelessWidget {
                     ),
                   ),
                   if (extra case final extra? when sel < 1)
+                    // Clipped only mid-morph, as the pills are, so its press glow isn't cut off.
                     ClipRect(
+                      clipBehavior: sel == 0 ? Clip.none : Clip.hardEdge,
                       child: Align(
                         alignment: Alignment.centerLeft,
                         widthFactor: 1 - sel.clamp(0.0, 1.0),
@@ -431,76 +508,143 @@ class SubpageHeader extends StatelessWidget {
   }
 }
 
-/// How far a tab's big title has gone under its header bar (0 to 1), fed from the list's
-/// scroll offset; [titleTop] is where the title's text starts below the bar.
+/// How far a tab's big title has shifted into its header bar (0 to 1), fed from the list's
+/// scroll offset ([titleTop] is subtracted first). Never below 0: a pull past the top
+/// leaves the title where it is, as ColorOS's does.
 class TitleCollapse extends ValueNotifier<double> {
   TitleCollapse({required this.titleTop}) : super(0);
 
   final double titleTop;
 
-  /// The title's travel under the bar: the big one fades over the first half, the small one
-  /// over the second, so the two never show at once.
-  static const double _span = 44;
+  /// The title's size once in the bar (ColorOS 17: 36 px glyphs from 47).
+  static const dockedScale = .766;
+
+  /// ColorOS 17's shift, fitted to a 120 fps recording of its Calls tab: nothing for the first
+  /// 20 dp of scroll, then easing out over the next 210 dp (the list moves ~4× as far).
+  static double progressAt(double scrolled) {
+    final x = ((scrolled - 20) / 210).clamp(0.0, 1.0);
+    return 1 - (1 - x) * (1 - x);
+  }
+
+  /// The title's scale at [p]: shrinking ahead of its travel, done by p ≈ .8.
+  static double scaleAt(double p) {
+    final x = ((p - .15) / .65).clamp(0.0, 1.0);
+    return 1 + (dockedScale - 1) * x * x * (3 - 2 * x);
+  }
 
   /// For a `NotificationListener<ScrollUpdateNotification>` around the tab's list.
   bool track(ScrollUpdateNotification n) {
-    if (n.depth == 0) value = ((n.metrics.pixels - titleTop) / _span).clamp(0.0, 1.0);
+    if (n.depth == 0) value = progressAt(n.metrics.pixels - titleTop);
     return false;
   }
 }
 
-/// The small title that takes the big one's place at the left of the header bar
-/// (ColorOS), fading and rising in as [collapse] goes from 0 to 1.
+/// A tab's big title (ColorOS 17), drawn over its list: as the list scrolls it rises and
+/// shrinks onto the header bar's left, level with the pills, and stays there. The list keeps
+/// an empty [ShiftingTitle.spacer] where it starts. While [hidden] (the bar's left is taken:
+/// selecting, typing, or pills too big to leave it room) it fades out on its way instead.
+/// [switchKey] cross-fades it when it changes (Calls ⇄ N selected), not on every [text].
+class ShiftingTitle extends StatelessWidget {
+  const ShiftingTitle({super.key, required this.collapse, required this.text, this.hidden = false, this.switchKey});
+
+  final TitleCollapse collapse;
+  final String text;
+  final bool hidden;
+  final Key? switchKey;
+
+  static const double _left = 20;
+
+  static TextStyle _style(BuildContext context) =>
+      TextStyle(fontSize: 37, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: context.palette.textPrimary);
+
+  static TextPainter _painter(BuildContext context, String text) => TextPainter(
+    text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(_style(context))),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+
+  /// The title's line height, as laid out at rest.
+  static double lineHeight(BuildContext context) {
+    final painter = _painter(context, 'C');
+    final height = painter.height;
+    painter.dispose();
+    return height;
+  }
+
+  /// Where [text] ends once in the bar: headers keep their pills clear of it.
+  static double rightEdge(BuildContext context, String text) {
+    final painter = _painter(context, text);
+    final width = painter.width;
+    painter.dispose();
+    return _left + width * TitleCollapse.dockedScale;
+  }
+
+  /// The title's bottom edge in the tab at [p]: the header's blur reaches down to it, so rows
+  /// sliding under the title blur, as in ColorOS.
+  static double bottomAt(BuildContext context, double p) {
+    final top = MediaQuery.paddingOf(context).top, bar = headerBarHeight(context), line = lineHeight(context);
+    final centre = top + bar + line / 2 - (bar + line) / 2 * p;
+    return centre + line * TitleCollapse.scaleAt(p) / 2;
+  }
+
+  /// The room the list leaves for the title, at its top.
+  static Widget spacer(BuildContext context) => SizedBox(height: lineHeight(context));
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top, bar = headerBarHeight(context), line = lineHeight(context);
+    final title = AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+      layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+      child: Text(text, key: switchKey, maxLines: 1, softWrap: false, style: _style(context)),
+    );
+    return IgnorePointer(
+      child: Padding(
+        padding: EdgeInsets.only(left: _left, right: _left, top: top + bar),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: ValueListenableBuilder(
+            valueListenable: collapse,
+            builder: (context, p, title) {
+              final shown = hidden ? (1 - p * 2).clamp(0.0, 1.0) : 1.0;
+              // Not there at all once faded, so screen readers don't read it twice.
+              if (shown == 0) return const SizedBox.shrink();
+              // From under the bar to the bar's middle; text only, so safe to transform.
+              return Transform.translate(
+                offset: Offset(0, -(bar + line) / 2 * p),
+                child: Transform.scale(
+                  scale: TitleCollapse.scaleAt(p),
+                  alignment: Alignment.centerLeft,
+                  child: Opacity(opacity: shown, child: title),
+                ),
+              );
+            },
+            child: title,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "N selected" in the middle of the header bar, between the selection pills (ColorOS),
+/// fading and rising in as [collapse] goes from 0 to 1 (the big title shows it until then).
 class HeaderTitle extends StatelessWidget {
-  const HeaderTitle({
-    super.key,
-    required this.collapse,
-    required this.text,
-    this.hidden = false,
-    this.centered = false,
-  });
+  const HeaderTitle({super.key, required this.collapse, required this.text, this.hidden = false});
 
   final TitleCollapse collapse;
   final String text;
 
-  /// In the middle of the bar, between the selection pills (ColorOS's "N selected").
-  final bool centered;
-
-  /// While the header uses its left side (selecting, typing), or a pill would cover it.
+  /// While not selecting.
   final bool hidden;
-
-  static const double _left = 20;
-
-  static TextStyle _style(BuildContext context, double shown) => TextStyle(
-    fontSize: 22,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.3,
-    color: context.palette.textPrimary.withValues(alpha: shown),
-  );
-
-  /// Where [text] ends, as this title draws it: for headers that must keep their pills clear of it.
-  static double rightEdge(BuildContext context, String text) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(_style(context, 1))),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return _left + width;
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      left: centered ? 0 : _left,
-      right: centered ? 0 : null,
-      top: 0,
-      bottom: 0,
+    return Positioned.fill(
       child: IgnorePointer(
         child: Center(
-          // Hiding fades, so a header can cross-fade two titles (Contacts ↔ N selected).
+          // Hiding fades, so a header can cross-fade two titles.
           child: TweenAnimationBuilder<double>(
             tween: Tween(end: hidden ? 0 : 1),
             duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
@@ -512,11 +656,15 @@ class HeaderTitle extends StatelessWidget {
                 if (shown == 0) return const SizedBox.shrink();
                 return Transform.translate(
                   offset: Offset(0, (1 - shown) * 10),
-                  // Smaller between the pills, as ColorOS draws it.
                   child: Text(
                     text,
                     maxLines: 1,
-                    style: _style(context, shown).copyWith(fontSize: centered ? 18 : null),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.3,
+                      color: context.palette.textPrimary.withValues(alpha: shown),
+                    ),
                   ),
                 );
               },
@@ -528,26 +676,28 @@ class HeaderTitle extends StatelessWidget {
   }
 }
 
-/// The big title fading out as [collapse] rises, by its colour (no Opacity layer).
-class BigTitle extends StatelessWidget {
-  const BigTitle({super.key, required this.collapse, required this.text});
+/// A tab header's top blur ([OneUIStatusBarScrim], its `flexibleSpace`): behind the bar and,
+/// while the big title shifts up into it, down to the title's bottom, so rows sliding under the
+/// title blur as in ColorOS. Drawn past the app bar's own height (the bar doesn't clip).
+class TitleScrim extends StatelessWidget {
+  const TitleScrim({super.key, required this.collapse});
 
   final TitleCollapse collapse;
-  final String text;
 
   @override
   Widget build(BuildContext context) {
+    final bar = MediaQuery.paddingOf(context).top + headerBarHeight(context);
     return ValueListenableBuilder(
       valueListenable: collapse,
-      builder: (context, t, _) => Text(
-        text,
-        style: TextStyle(
-          fontSize: 34,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.5,
-          color: context.palette.textPrimary.withValues(alpha: (1 - t * 2).clamp(0.0, 1.0)),
-        ),
-      ),
+      builder: (context, p, _) {
+        final height = math.max(bar, ShiftingTitle.bottomAt(context, p));
+        return OverflowBox(
+          alignment: Alignment.topCenter,
+          minHeight: height,
+          maxHeight: height,
+          child: OneUIStatusBarScrim(height: height),
+        );
+      },
     );
   }
 }

@@ -126,7 +126,7 @@ class _Cell extends StatelessWidget {
                           width: _circle,
                           height: _circle,
                           decoration: BoxDecoration(
-                            color: context.palette.isLight ? const Color(0xFFE4E4E9) : const Color(0xFF333335),
+                            color: context.palette.pill,
                             shape: BoxShape.circle,
                           ),
                           child: Icon(icon, size: 36),

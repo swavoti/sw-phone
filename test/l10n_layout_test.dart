@@ -70,7 +70,9 @@ void main() {
           {'id': 'a', 'label': 'SIM 1'},
           {'id': 'b', 'label': 'SIM 2'},
         ],
-        'getBlocking' || 'getCallSettings' => <String, Object?>{},
+        'getBlocking' => <String, Object?>{},
+        // Custom: the announce page's longest rows show.
+        'getCallSettings' => <String, Object?>{'announceCalls': 'custom'},
         'getRecorderSettings' => <String, Object?>{'retentionDays': 0},
         'getQuickReplies' => ['0300 1234567'],
         'hasScreeningRole' || 'canMeetCall' => false,
@@ -100,6 +102,7 @@ void main() {
     'sims': () => const SimSettingsScreen(),
     'keypad-settings': () => const KeypadSettingsScreen(),
     'incoming': () => const IncomingCallRemindersScreen(),
+    'announce': () => const AnnounceCallsScreen(),
     'answer-buttons': () => const AnswerButtonsScreen(),
     'answer-end': () => const AnswerEndCallsScreen(),
     'call-background': () => const CallBackgroundScreen(scope: 'all'),

@@ -467,7 +467,7 @@ class _AutoDownloadScreenState extends State<_AutoDownloadScreen> {
                 },
                 // ColorOS marks the choice with a check on the right.
                 trailing: mode == _mode
-                    ? const Icon(Icons.check_rounded, color: OneUITheme.dialGreen)
+                    ? Icon(Icons.check_rounded, color: context.palette.green)
                     : const SizedBox(width: 24),
                 onTap: () => _pick(mode),
               ),

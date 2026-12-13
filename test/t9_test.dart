@@ -69,6 +69,23 @@ void main() {
     expect(t9Search('', all), isEmpty);
     expect(t9Search('564669', all), isEmpty); // Johnny has no number
   });
+  test('Russian keys print Cyrillic, and Latin only when asked', () {
+    expect(keyLetters('2', 'ABC', 'ru'), 'АБВГ');
+    expect(keyLetters('2', 'ABC', 'ru', showLatin: true), 'ABC АБВГ');
+    expect(keyLetters('2', 'ABC', 'en', showLatin: true), 'ABC');
+  });
+  test('Arabic keys print Arabic letters, and Latin only when asked', () {
+    expect(keyLetters('4', 'GHI', 'ar'), 'س\u200Cش\u200Cص\u200Cض');
+    expect(keyLetters('4', 'GHI', 'ar', showLatin: true), 'GHI س\u200Cش\u200Cص\u200Cض');
+    expect(hasLocalKeyLetters('ar'), isTrue);
+    expect(hasLocalKeyLetters('de'), isFalse);
+  });
+  test('Arabic names match on the ETSI keypad, ignoring vowel marks and hamza forms', () {
+    const muhammad = T9Entry(name: 'محمد', numbers: ['0300 1234567']); // م ح م د → 8 6 8 5
+    const ahmad = T9Entry(name: 'أَحْمَد', numbers: ['0300 1234568']); // أ ح م د, with vowel marks → 3 6 8 5
+    expect(t9Search('8685', [muhammad, ahmad]).single.entry, muhammad);
+    expect(t9Search('3685', [muhammad, ahmad]).single.entry, ahmad);
+  });
   test('accented and Cyrillic names match like AOSP SmartDial', () {
     const ivan = T9Entry(name: 'Иван Петров', numbers: ['0300 1234567']);
     const jose = T9Entry(name: 'José', numbers: ['0300 1234568']);

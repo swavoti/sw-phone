@@ -80,6 +80,38 @@ double navBarClearance(BuildContext context) =>
 /// larger. Scaling up stops at [maxScale], so tablets and open foldables get sensible sizes and
 /// more room instead of giant buttons; landscape never scales. Settings › Display size
 /// ([DialerPrefs.displaySize]) multiplies the result.
+/// Settings is laid out in the language's own direction (right to left in Arabic), while the rest of
+/// the app stays left to right ([DesignWidth]). This observer tracks Settings' route (added by
+/// `SettingsScreen`) and every route opened above it: subpages, dialogs, menus, search.
+class SettingsDirection extends NavigatorObserver {
+  SettingsDirection._();
+  static final instance = SettingsDirection._();
+
+  // Marks live as long as their route, so a page keeps its direction through its exit animation.
+  final _routes = Expando<bool>();
+
+  void add(Route<dynamic>? route) {
+    if (route != null) _routes[route] = true;
+  }
+
+  bool _has(Route<dynamic>? route) => route != null && _routes[route] == true;
+
+  /// [child] in the language's direction if [route] belongs to Settings.
+  static Widget wrap(BuildContext context, Route<dynamic>? route, Widget child) => instance._has(route)
+      ? Directionality(textDirection: WidgetsLocalizations.of(context).textDirection, child: child)
+      : child;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (_has(previousRoute)) add(route);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (_has(oldRoute)) add(newRoute);
+  }
+}
+
 class DesignWidth extends StatelessWidget {
   const DesignWidth({super.key, required this.child});
 
@@ -88,10 +120,15 @@ class DesignWidth extends StatelessWidget {
 
   final Widget child;
 
+  // Every language keeps the left-to-right layout, Arabic too; only Settings follows the
+  // language's own direction (SettingsDirection).
   @override
-  Widget build(BuildContext context) => _ComponentSizes(
-    notifier: _componentSizes,
-    child: ValueListenableBuilder(valueListenable: DialerPrefs.instance.displaySize, builder: _scaled),
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: _ComponentSizes(
+      notifier: _componentSizes,
+      child: ValueListenableBuilder(valueListenable: DialerPrefs.instance.displaySize, builder: _scaled),
+    ),
   );
 
   Widget _scaled(BuildContext context, double size, Widget? _) {

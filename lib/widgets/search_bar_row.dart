@@ -16,6 +16,38 @@ class SearchBarRow extends StatelessWidget {
 
   static const double _bar = 48;
 
+  /// Between the field and Cancel.
+  static const double gap = 10;
+
+  static const _cancelStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
+
+  /// Cancel's width: measured, so it fits any language (the search page's morph lays it out
+  /// at this width too).
+  static double cancelWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: context.l10n.cancel, style: DefaultTextStyle.of(context).style.merge(_cancelStyle)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return (width + 40 + 1).ceilToDouble();
+  }
+
+  /// Cancel's label, without its glass.
+  static Widget cancelLabel(BuildContext context, VoidCallback onCancel) => TextButton(
+    onPressed: onCancel,
+    style: TextButton.styleFrom(
+      foregroundColor: context.palette.textPrimary,
+      minimumSize: const Size(0, _bar),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: const StadiumBorder(),
+    ),
+    child: Text(context.l10n.cancel, maxLines: 1, softWrap: false, style: _cancelStyle),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -27,20 +59,10 @@ class SearchBarRow extends StatelessWidget {
             hint: hint ?? context.l10n.searchContacts,
           ),
         ),
-        const SizedBox(width: 10),
-        CallGlass(
-          radius: _bar / 2,
-          child: TextButton(
-            onPressed: onCancel,
-            style: TextButton.styleFrom(
-              foregroundColor: context.palette.textPrimary,
-              minimumSize: const Size(0, _bar),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: const StadiumBorder(),
-            ),
-            child: Text(context.l10n.cancel, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          ),
+        const SizedBox(width: gap),
+        SizedBox(
+          width: cancelWidth(context),
+          child: CallGlass(radius: _bar / 2, child: cancelLabel(context, onCancel)),
         ),
       ],
     );
@@ -56,6 +78,7 @@ class SearchField extends StatelessWidget {
     required this.hint,
     this.autofocus = true,
     this.blur = true,
+    this.bare = false,
   });
 
   final TextEditingController controller;
@@ -68,48 +91,48 @@ class SearchField extends StatelessWidget {
   /// False skips the backdrop blur, for a field on the plain page.
   final bool blur;
 
+  /// Only the contents, for a parent that draws the glass (the search page's morph).
+  final bool bare;
+
   @override
   Widget build(BuildContext context) {
-    return CallGlass(
-      radius: 24,
-      blur: blur,
-      child: SizedBox(
-        height: 48,
-        child: Padding(
-          padding: const EdgeInsets.only(left: 16, right: 4),
-          child: Row(
-            children: [
-              Icon(Icons.search_rounded, size: 26, color: context.palette.textSecondary),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  autofocus: autofocus,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: onSubmitted,
-                  style: const TextStyle(fontSize: 17),
-                  cursorColor: OneUITheme.accentBlue,
-                  decoration: InputDecoration.collapsed(
-                    hintText: hint,
-                    hintStyle: TextStyle(fontSize: 17, color: context.palette.textSecondary),
-                  ),
+    final content = SizedBox(
+      height: 48,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 16, right: 4),
+        child: Row(
+          children: [
+            Icon(Icons.search_rounded, size: 26, color: context.palette.textSecondary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                autofocus: autofocus,
+                textInputAction: TextInputAction.search,
+                onSubmitted: onSubmitted,
+                style: const TextStyle(fontSize: 17),
+                cursorColor: context.palette.accent,
+                decoration: InputDecoration.collapsed(
+                  hintText: hint,
+                  hintStyle: TextStyle(fontSize: 17, color: context.palette.textSecondary),
                 ),
               ),
-              ValueListenableBuilder(
-                valueListenable: controller,
-                builder: (context, value, _) => value.text.isEmpty
-                    ? const SizedBox(width: 12)
-                    : IconButton(
-                        tooltip: context.l10n.clear,
-                        onPressed: controller.clear,
-                        icon: Icon(Icons.cancel_rounded, size: 22, color: context.palette.textSecondary),
-                      ),
-              ),
-            ],
-          ),
+            ),
+            ValueListenableBuilder(
+              valueListenable: controller,
+              builder: (context, value, _) => value.text.isEmpty
+                  ? const SizedBox(width: 12)
+                  : IconButton(
+                      tooltip: context.l10n.clear,
+                      onPressed: controller.clear,
+                      icon: Icon(Icons.cancel_rounded, size: 22, color: context.palette.textSecondary),
+                    ),
+            ),
+          ],
         ),
       ),
     );
+    return bare ? content : CallGlass(radius: 24, blur: blur, child: content);
   }
 }
 

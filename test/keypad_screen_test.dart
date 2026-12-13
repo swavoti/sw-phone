@@ -1,7 +1,11 @@
 import 'package:dialer/app/layout.dart';
 import 'package:dialer/core/contacts/contacts_repository.dart';
+import 'package:dialer/features/in_call/call_controls.dart';
 import 'package:dialer/features/keypad/keypad_screen.dart';
+import 'package:dialer/features/recents/call_log.dart';
+import 'package:dialer/features/recents/call_log_repository.dart';
 import 'package:dialer/theme/one_ui_theme.dart';
+import 'package:dialer/widgets/press_glow.dart';
 import 'package:dialer/core/prefs/dialer_prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +15,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -19,12 +24,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('com.syedarhamraza.dialer/telecom');
   final nativeCalls = <MethodCall>[];
+  var chatApps = <Map<String, Object?>>[];
   setUp(() {
     SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
     nativeCalls.clear();
+    chatApps = [];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       nativeCalls.add(call);
       if (call.method == 'getSims') return [];
+      if (call.method == 'getChatAppsForNumber') return chatApps;
+      if (call.method == 'openChatByNumber') return true;
       if (call.method == 'formatAsYouType') {
         final n = call.arguments['number'] as String;
         return n.length > 4 ? '${n.substring(0, 4)} ${n.substring(4)}' : n;
@@ -73,6 +82,94 @@ void main() {
     final s25 = await keyRatio(const Size(360, 780));
     expect(s25.width, closeTo(vivo.width, .005));
     expect(s25.height, closeTo(vivo.height, .005));
+  });
+
+  testWidgets('Simple keypad drops the key bodies but keeps the lit Call button', (tester) async {
+    addTearDown(() => DialerPrefs.instance.simpleKeypad.value = false);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: OneUITheme.darkTheme,
+        home: Scaffold(
+          body: KeypadScreen(open: ValueNotifier(true), input: ValueNotifier('')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(CallBodyArtwork), findsWidgets);
+    DialerPrefs.instance.simpleKeypad.value = true;
+    await tester.pump();
+    expect(find.byType(CallBodyArtwork), findsNothing);
+    expect(find.byType(LitButton), findsOneWidget);
+  });
+
+  testWidgets('an unsaved number from Recents still offers to save it; a contact does not', (tester) async {
+    CallLogRepository.instance.calls.value = [
+      CallLogEntry(id: 1, number: '03001234567', type: CallType.incoming, date: DateTime(2026)),
+    ];
+    addTearDown(() => CallLogRepository.instance.calls.value = []);
+    final input = ValueNotifier('03001234567');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: OneUITheme.darkTheme,
+        home: Scaffold(
+          body: KeypadScreen(open: ValueNotifier(true), input: input),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('New contact'), findsOneWidget);
+    expect(find.text('Add to existing contact'), findsOneWidget);
+    expect(find.textContaining('03001234567', findRichText: true), findsWidgets);
+    expect(find.text('Call logs'), findsOneWidget);
+    expect(find.textContaining('Incoming call ·'), findsOneWidget);
+
+    input.value = '0333123450';
+    await tester.pumpAndSettle();
+    expect(find.text('New contact'), findsNothing);
+  });
+
+  testWidgets('a whole number offers a chat in each installed app; a partial one only SMS', (tester) async {
+    // A phone's height, so the rows sit above the keypad sheet.
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    chatApps = [
+      {'label': 'WhatsApp', 'pkg': 'com.whatsapp', 'icon': null},
+      {'label': 'Telegram', 'pkg': 'org.telegram.messenger', 'icon': null},
+    ];
+    final input = ValueNotifier('03001234567');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: OneUITheme.darkTheme,
+        home: Scaffold(
+          body: KeypadScreen(open: ValueNotifier(true), input: input),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('New contact'), findsOneWidget);
+    expect(find.text('Send message'), findsOneWidget);
+    expect(find.byTooltip('WhatsApp'), findsOneWidget);
+    expect(find.byTooltip('Telegram'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Telegram'));
+    await tester.pumpAndSettle();
+    final open = nativeCalls.singleWhere((c) => c.method == 'openChatByNumber');
+    expect(open.arguments, {'number': '03001234567', 'pkg': 'org.telegram.messenger'});
+
+    // Too short to be a whole number: the keypad doesn't even ask.
+    nativeCalls.clear();
+    input.value = '0300';
+    await tester.pumpAndSettle();
+    expect(find.text('Send message'), findsOneWidget); // SMS still reaches any number
+    expect(find.byTooltip('WhatsApp'), findsNothing);
+    expect(nativeCalls.where((c) => c.method == 'getChatAppsForNumber'), isEmpty);
   });
 
   testWidgets('Back and the dialpad pill hide the keys; reopening keeps the number', (tester) async {
@@ -207,6 +304,20 @@ void main() {
     expect(nativeCalls.where((call) => call.method == 'placeCall'), isEmpty);
   });
 
+  test('only a copied phone number fills the keypad', () {
+    expect(phoneNumberIn(' +92 300 123-4567\n'), '+923001234567');
+    expect(phoneNumberIn('(0300) 1234567'), '03001234567');
+    expect(phoneNumberIn('tel:+923001234567'), '+923001234567');
+    expect(phoneNumberIn('112'), '112');
+    expect(phoneNumberIn('Call me at 0300 1234567'), isNull);
+    expect(phoneNumberIn('Order #12345'), isNull);
+    expect(phoneNumberIn('*123#'), isNull);
+    expect(phoneNumberIn('3+4'), isNull);
+    expect(phoneNumberIn('12'), isNull);
+    expect(phoneNumberIn('1234567890123456'), isNull);
+    expect(phoneNumberIn(''), isNull);
+  });
+
   test('field offsets skip the grouping spaces', () {
     expect(dialableOf('+92 311-935'), '+92311935');
     expect(rawIndex('0333 333', 6), 5);
@@ -256,7 +367,9 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: OneUITheme.darkTheme,
-          home: Scaffold(body: KeypadScreen(open: ValueNotifier(true), input: input)),
+          home: Scaffold(
+            body: KeypadScreen(open: ValueNotifier(true), input: input),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -339,6 +452,37 @@ void main() {
     expect(opening, greaterThan(opened));
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(panel).dy, opened);
+  });
+
+  testWidgets('the rise ends in a swell upwards, never lifting off the bottom', (tester) async {
+    final open = ValueNotifier(true);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: OneUITheme.darkTheme,
+        home: Scaffold(
+          body: KeypadScreen(open: open, input: ValueNotifier('')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const ValueKey('keypad-panel'));
+    final rest = tester.getRect(panel);
+    open.value = false;
+    await tester.pumpAndSettle();
+    open.value = true;
+    await tester.pump();
+    var highest = double.infinity;
+    for (var ms = 0; ms < 700; ms += 10) {
+      await tester.pump(const Duration(milliseconds: 10));
+      final now = tester.getRect(panel);
+      expect(now.bottom, greaterThanOrEqualTo(rest.bottom - .01));
+      highest = math.min(highest, now.top);
+    }
+    // ~1% of its height past its place: half the floating menu's swell.
+    expect(rest.top - highest, closeTo(rest.height * .01, rest.height * .005));
+    expect(tester.getRect(panel), rest);
   });
 
   testWidgets('inactive keypad does not block route back', (tester) async {

@@ -134,7 +134,8 @@ class CallDetailsScreen extends StatelessWidget {
                                     child: DetailsActionTile(
                                       icon: Icons.chat_rounded,
                                       label: context.l10n.message,
-                                      onTap: () => TelecomBridge.instance.sendSms(call.number),
+                                      onTap: () =>
+                                          openOrToast(context, () => TelecomBridge.instance.sendSms(call.number)),
                                     ),
                                   ),
                                   // Every way to video call them (the contact's WhatsApp, Telegram, Meet...).
@@ -212,7 +213,7 @@ class CallDetailsScreen extends StatelessWidget {
                             tooltip: blocked ? context.l10n.unblock : context.l10n.block,
                             onPressed: () => BlockingRepository.instance.setBlocked(call.number, !blocked),
                             style: IconButton.styleFrom(
-                              foregroundColor: blocked ? OneUITheme.accentRed : context.palette.textPrimary,
+                              foregroundColor: blocked ? context.palette.error : context.palette.textPrimary,
                               fixedSize: const Size.square(_button),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),

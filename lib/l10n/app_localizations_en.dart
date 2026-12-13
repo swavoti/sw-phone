@@ -114,6 +114,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose the language in Android\'s settings';
 
   @override
+  String get keypadLatinLetters => 'Show ABC on keypad';
+
+  @override
   String get call => 'Call';
 
   @override
@@ -297,6 +300,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couldNotDeleteCalls => 'Couldn\'t delete call history. Try again.';
 
   @override
+  String get couldNotDeleteContacts => 'Couldn\'t delete contacts. Try again.';
+
+  @override
   String get showAllCalls => 'Show all calls';
 
   @override
@@ -340,7 +346,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recentsSetDefaultMessage =>
-      'Set Dialer as your default phone app to see recent calls';
+      'Set One Dialer as your default phone app to see recent calls';
 
   @override
   String get setAsDefault => 'Set as default';
@@ -572,6 +578,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manageContacts => 'Manage contacts';
 
   @override
+  String get reorderFavourites => 'Reorder favourites';
+
+  @override
   String get contactsAccessMessage =>
       'Allow access to your contacts to see them here and show names for calls';
 
@@ -625,9 +634,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get couldNotImportContacts => 'Couldn\'t import these contacts';
-
-  @override
-  String get display => 'Display';
 
   @override
   String get showContactPhotos => 'Show contact\'s profile picture';
@@ -941,7 +947,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get blockingNeedsScreeningRole =>
-      'Set Dialer as your caller ID & spam app to block these calls';
+      'Set One Dialer as your caller ID & spam app to block these calls';
 
   @override
   String get phoneNumber => 'Phone number';
@@ -954,7 +960,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get blockingPausedSubtitle =>
-      'Another app screens your calls. Tap to let Dialer screen them.';
+      'Another app screens your calls. Tap to let One Dialer screen them.';
 
   @override
   String get blockUnknown => 'Block unknown/private numbers';
@@ -1015,6 +1021,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get flipCamera => 'Flip camera';
+
+  @override
+  String get swapVideos => 'Swap videos';
 
   @override
   String get incomingVideo => 'Video call';
@@ -1158,17 +1167,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get always => 'Always';
 
   @override
-  String get onlyWithHeadphones => 'Only with headphones';
+  String get whenToAnnounce => 'When to announce';
+
+  @override
+  String get announceOnBluetooth => 'When connected to Bluetooth';
+
+  @override
+  String get announceOnHeadphones => 'When headphones are plugged in';
 
   @override
   String get incomingCallReminders => 'Incoming calls';
 
   @override
   String get incomingFootnote =>
-      'Applies only to incoming calls received when your device is unlocked.';
+      'Only for calls that come in while the phone is unlocked.';
 
   @override
   String get banner => 'Banner';
+
+  @override
+  String get answerInBanner => 'Keep answered calls in the banner';
+
+  @override
+  String get answerInBannerSubtitle =>
+      'Keep the call small at the top of the screen';
 
   @override
   String get fullScreen => 'Full screen';
@@ -1190,7 +1212,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get systemFlashSubtitle =>
-      'Turn one of them off, or both will blink. Find it in Settings under Notifications or Accessibility';
+      'Turn one off, or both blink. Look in Notifications or Accessibility';
 
   @override
   String get swipeUpToAnswer => 'Swipe up to answer';
@@ -1228,7 +1250,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hideContactNumbersSubtitle =>
-      'Show only the name of saved contacts on the call screen and in Calls';
+      'Saved contacts show by name only, also in Calls';
+
+  @override
+  String get callButtonLabels => 'Show button labels';
+
+  @override
+  String get callButtonLabelsSubtitle =>
+      'Words under the call screen\'s buttons';
+
+  @override
+  String get callScreenDetails => 'Show call details';
+
+  @override
+  String get callScreenDetailsSubtitle => 'Status, country, HD and SIM marks';
+
+  @override
+  String get proximitySensor => 'Proximity sensor';
+
+  @override
+  String get proximitySensorSubtitle =>
+      'Turns the screen off when the phone is at your ear';
 
   @override
   String get callerPhoto => 'Caller photo';
@@ -1258,14 +1300,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get answerEndCalls => 'Answering and ending calls';
 
   @override
-  String get vibrateAnswerEnd => 'Vibrate when your calls are answered/ended';
+  String get vibrateAnswerEnd => 'Vibrate when a call is answered or ends';
 
   @override
-  String get autoAnswer =>
-      'Auto-answer calls when connected to external audio device';
+  String get autoAnswer => 'Auto-answer on headphones';
 
   @override
-  String get autoAnswerSubtitle => 'Includes Bluetooth and wired headphones';
+  String get autoAnswerSubtitle => 'Bluetooth or wired';
 
   @override
   String get autoAnswerDelay => 'Delay auto answer';
@@ -1278,7 +1319,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get speakerDefaultSubtitle =>
-      'Doesn\'t take effect when external devices are connected.';
+      'Not when headphones or Bluetooth are connected';
 
   @override
   String get quickDeclineMessage => 'Quick decline message';
@@ -1316,6 +1357,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Incoming calls only show as a notification';
 
   @override
+  String get ringPopupOff => 'Call pop-ups are off';
+
+  @override
+  String get ringPopupOffSubtitle => 'Incoming calls can\'t pop up on screen';
+
+  @override
+  String get xiaomiPopupsOff => 'Call screen blocked';
+
+  @override
+  String get xiaomiPopupsOffSubtitle =>
+      'Allow lock screen and pop-up windows in Other permissions';
+
+  @override
   String get blockingPausedShort => 'Another app screens your calls';
 
   @override
@@ -1350,10 +1404,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supportOneDialer => 'Support One Dialer';
 
   @override
-  String get supportIntro =>
-      'One Dialer is free, with no ads and no tracking, and it stays that way. If it\'s useful to you and you\'d like to help keep it going, you can leave a one-time tip. Tips don\'t unlock anything.';
-
-  @override
   String get leaveATip => 'Leave a tip';
 
   @override
@@ -1381,6 +1431,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tipFailed => 'The tip didn\'t go through. You weren\'t charged.';
+
+  @override
+  String get supportIntro =>
+      'One Dialer is free, with no ads, and it stays that way. Your calls, contacts and call history never leave your phone. If it\'s useful to you and you\'d like to help keep it going, you can leave a one-time tip. Tips don\'t unlock anything.';
+
+  @override
+  String get supportThanksTitle => 'Thank you for your support';
+
+  @override
+  String get rateOnPlay => 'Rate on Google Play';
+
+  @override
+  String get shareApp => 'Share One Dialer';
+
+  @override
+  String shareAppText(String url) {
+    return 'Try One Dialer, a free phone app with no ads: $url';
+  }
 
   @override
   String get helpFeedback => 'Help & feedback';
@@ -1413,6 +1481,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearance => 'Appearance';
 
   @override
+  String get lagSuggestMessage =>
+      'One Dialer is lagging on this phone. Fewer effects keep it smooth. You can change this in Settings › Display & effects.';
+
+  @override
+  String get reduce => 'Reduce';
+
+  @override
   String get reduceVisualEffects => 'Reduce visual effects';
 
   @override
@@ -1431,10 +1506,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get displaySizeLarger => 'Larger';
 
   @override
-  String get displaySizeApp => 'App';
+  String get displaySizeApp => 'App size';
 
   @override
-  String get displaySizeNavBar => 'Navigation bar';
+  String get displaySizeNavBar => 'Navigation bar size';
 
   @override
   String get reduceVisualEffectsSubtitle =>
@@ -1483,8 +1558,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get splashIcon => 'App icon on launch screen';
 
   @override
-  String get splashIconSubtitle =>
-      'Turn off for a blank launch screen when your home screen uses a different icon';
+  String get splashIconSubtitle => 'Off: a blank screen while the app opens';
 
   @override
   String get liquidGlassOn => 'Liquid glass on';
@@ -1667,7 +1741,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedbackQuestion => 'Ask a question';
 
   @override
+  String get feedbackBugBody =>
+      'What happened?\n\n\nWhat did you expect to happen?\n\n\nSteps to make it happen again:\n\n\nDoes it happen every time?\n\n\nA screen recording or screenshot helps a lot.';
+
+  @override
   String get developer => 'Developer';
+
+  @override
+  String get joinDiscord => 'Join the One Dialer Discord';
+
+  @override
+  String get joinDiscordSubtitle => 'Help, bug reports, ideas and news';
 
   @override
   String get downloadStopped =>
@@ -1931,9 +2015,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get neverRecordSubtitle => 'Contacts auto-record always skips';
 
   @override
-  String get storage => 'Storage';
-
-  @override
   String get storageUsed => 'Space used';
 
   @override
@@ -1973,7 +2054,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navBarGlassSubtitle =>
-      'Full refraction looks best; Light runs smoother on slower phones';
+      'Full refraction looks best; Light runs smoother';
 
   @override
   String get tapRecentCallSubtitle =>
@@ -1985,14 +2066,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get answerButtonsSubtitle =>
-      'How you answer, effects, caller photo and background';
+      'Answer style, effects, button labels, photo, background';
 
   @override
   String get incomingCallsSubtitle =>
-      'Ringing style, announce caller, flash, Live Update';
+      'Banner or full screen, announce caller, flash';
 
   @override
-  String get answerEndCallsSubtitle => 'Auto-answer, reply with SMS, speaker';
+  String get answerEndCallsSubtitle =>
+      'Vibration, auto-answer, SMS replies, speaker';
 
   @override
   String get sectionCalls => 'Calls';
@@ -2001,13 +2083,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sectionMakingCalls => 'Making calls';
 
   @override
-  String get sectionBlocking => 'Blocking and caller ID';
+  String get sectionBlocking => 'Privacy and blocking';
 
   @override
   String get sectionDisplay => 'Display';
 
   @override
   String get sectionSystem => 'Contacts and system';
+
+  @override
+  String get androidSettings => 'Android settings';
+
+  @override
+  String get callRecordingSubtitle => 'Auto-record, recordings, auto-delete';
+
+  @override
+  String get blockAndFilterSubtitle => 'Blocklist, unknown and private numbers';
+
+  @override
+  String get contactsSettingsSubtitle => 'Which contacts show, Google sync';
+
+  @override
+  String get androidSettingsSubtitle => 'Notifications, default apps, carrier';
 
   @override
   String get searchSettings => 'Search settings';
@@ -2084,7 +2181,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backUpRestoreSubtitle =>
-      'Settings, call notes and call backgrounds, in one file on this phone';
+      'Settings, call notes and backgrounds in one file';
 
   @override
   String get backUpNow => 'Back up now';
@@ -2101,8 +2198,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreBackup => 'Restore';
 
   @override
-  String get restoreBackupSubtitle =>
-      'Pick a backup file; the files app opens on Documents';
+  String get restoreBackupSubtitle => 'Pick a backup file';
 
   @override
   String get autoBackup => 'Auto backup';
@@ -2134,7 +2230,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupFootnote =>
-      'A backup holds your settings, speed dial, call notes and call backgrounds with their photos. It\'s one file, replaced by each backup, so it never fills your storage. Auto backup runs when you open One Dialer or a call ends.';
+      'Your settings, speed dial, call notes and call backgrounds with their photos, in one file that each backup replaces. Auto backup runs when you open One Dialer or a call ends.';
 
   @override
   String get backedUp => 'Backed up';
@@ -2166,6 +2262,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Incoming calls only show in the notification shade. On the next page, turn on full-screen notifications for One Dialer. If it already looks on, turn it off and on again.';
 
   @override
+  String get xiaomiPopupsAsk =>
+      'Incoming calls can\'t open the call screen. On the next page, under Other permissions, allow Show on Lock screen and Display pop-up windows while running in the background.';
+
+  @override
   String get notNow => 'Not now';
 
   @override
@@ -2179,7 +2279,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vipRingSubtitle =>
-      'Calls from your VIPs ring even when the phone is on Silent or Vibrate, then it goes back';
+      'Ring even on Silent or Vibrate, then switch back';
 
   @override
   String get vipFavourites => 'Include favourites';
@@ -2199,7 +2299,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vipDndHint =>
-      'With Do Not Disturb on, Android decides who rings: allow starred contacts in its Do Not Disturb settings.';
+      'With Do Not Disturb on, allow starred contacts in its settings.';
 
   @override
   String get rowCallButton => 'Call button on rows';
@@ -2230,7 +2330,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickCalling => 'Quick calling';
 
   @override
-  String get quickCallingSubtitle => 'Tap, call button and swipe on rows';
+  String get quickCallingSubtitle => 'What a tap or swipe on a call does';
 
   @override
   String get useRecentSim => 'Use the recent SIM';
@@ -2254,10 +2354,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get keypadSimButtonsOneSim => 'Only on phones with two SIMs';
 
   @override
+  String get simpleKeypad => 'Simple keypad';
+
+  @override
+  String get keypadStyleButtons => 'Buttons';
+
+  @override
+  String get keypadStyleSimple => 'Simple';
+
+  @override
   String get keypadSettings => 'Keypad';
 
   @override
-  String get keypadSettingsSubtitle => 'Two Call buttons, speed dial';
+  String get keypadSettingsSubtitle =>
+      'Two Call buttons, simple keypad, speed dial';
 
   @override
   String get phoneDefaultSim => 'Phone\'s default SIM';
@@ -2277,12 +2387,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callButtonLit => 'Green circle';
-
-  @override
-  String get callsAndContactsRows => 'Rows in Calls and Contacts';
-
-  @override
-  String get callsRows => 'Rows in Calls';
 
   @override
   String get tapAlreadyCalls => 'Tapping a call already calls';
@@ -2406,25 +2510,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get blockCalls => 'Block calls';
 
   @override
-  String get blockMessages => 'Block messages';
-
-  @override
-  String get blockMessagesUnavailable =>
-      'One Dialer isn\'t your messaging app, so it can\'t block messages. Call blocking, the blocklist and the allowlist aren\'t affected.';
-
-  @override
   String get blocklist => 'Blocklist';
 
   @override
-  String get blocklistSubtitle =>
-      'Calls from numbers added to the blocklist will be blocked.';
+  String get blocklistSubtitle => 'Numbers that are always blocked';
 
   @override
   String get allowlist => 'Allowlist';
 
   @override
-  String get allowlistSubtitle =>
-      'Calls from numbers added to the allowlist will not be blocked.';
+  String get allowlistSubtitle => 'Numbers that are never blocked';
 
   @override
   String get none => 'None';
@@ -2500,4 +2595,109 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mergeGroupsMessage =>
       'Each group becomes one contact, with all its numbers and details.';
+
+  @override
+  String get privacySecurity => 'Privacy & security';
+
+  @override
+  String get privacySecuritySubtitle => 'App lock, private vault';
+
+  @override
+  String get appLock => 'App lock';
+
+  @override
+  String get appLockSubtitle =>
+      'Ask for your fingerprint, face or screen lock to open One Dialer';
+
+  @override
+  String get appLockNeedsScreenLock =>
+      'Set a screen lock in your phone\'s settings first';
+
+  @override
+  String get appLockCalls =>
+      'Calls still ring and can be answered while the app is locked.';
+
+  @override
+  String get lockAfter => 'Lock';
+
+  @override
+  String get lockImmediately => 'Immediately';
+
+  @override
+  String get lockAfterOneMinute => 'After 1 minute';
+
+  @override
+  String get lockAfterFiveMinutes => 'After 5 minutes';
+
+  @override
+  String get appLocked => 'One Dialer is locked';
+
+  @override
+  String get unlock => 'Unlock';
+
+  @override
+  String get unlockOneDialer => 'Unlock One Dialer';
+
+  @override
+  String get privateVault => 'Private vault';
+
+  @override
+  String get privateVaultSubtitle =>
+      'Contacts and calls that only One Dialer can see';
+
+  @override
+  String get unlockPrivateVault => 'Unlock private vault';
+
+  @override
+  String get moveToVault => 'Move to private vault';
+
+  @override
+  String moveToVaultTitle(String name) {
+    return 'Move $name to the private vault?';
+  }
+
+  @override
+  String get moveToVaultMessage =>
+      'The contact and its call history leave your phone\'s contacts and call log, so other apps can\'t see them. Calls from it still ring and show its name.';
+
+  @override
+  String get move => 'Move';
+
+  @override
+  String get movedToVault => 'Moved to private vault';
+
+  @override
+  String get moveOutOfVault => 'Move back to contacts';
+
+  @override
+  String get movedOutOfVault => 'Moved back to contacts';
+
+  @override
+  String get couldNotOpenVault => 'Couldn\'t update the private vault';
+
+  @override
+  String get deleteFromVaultMessage =>
+      'Deletes the contact and its calls from the vault for good.';
+
+  @override
+  String get vaultEmpty =>
+      'No private contacts yet. Open a contact and choose ⋮ › Move to private vault.';
+
+  @override
+  String get vaultCalls => 'Call history';
+
+  @override
+  String get vaultImport => 'Import into vault';
+
+  @override
+  String get vaultExportMessage =>
+      'The exported file isn\'t encrypted: anyone who has it can read these contacts.';
+
+  @override
+  String get vaultUninstallNote =>
+      'The vault is kept only on this phone, encrypted, and is never backed up. Uninstalling One Dialer or clearing its data deletes it, so export it first.';
+
+  @override
+  String get appLockedHint =>
+      'Use your fingerprint, face or screen lock to open it';
 }

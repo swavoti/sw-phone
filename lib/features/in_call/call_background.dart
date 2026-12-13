@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -142,6 +143,9 @@ class CallBackgrounds extends ChangeNotifier {
   final _kept = <String, CallBackground?>{};
   final _photos = <String, Uint8List?>{};
   final _tones = <String, List<Color>?>{};
+
+  /// Scopes whose [load] has finished (or failed), photo decoded: see [ready].
+  final _done = <String>{};
   String? _dir;
 
   Future<String> _folder() async => _dir ??= '${(await getApplicationSupportDirectory()).path}/call_bg';
@@ -172,17 +176,41 @@ class CallBackgrounds extends ChangeNotifier {
     return pick != null && pick.contactPhoto && !pick.soft && _photos[contactId] != null;
   }
 
+  /// Whether the backgrounds for all calls and for [contactId]'s own are read, and a picked photo
+  /// decoded, so the call screen can show them without the default aurora first.
+  // shortcut: a caller not matched yet (contacts still loading) shows the all-calls background
+  // before their own; ContactsRepository has no loaded signal to wait on.
+  bool ready(String? contactId) => _done.contains('all') && (contactId == null || _done.contains(contactId));
+
   Future<void> load(String scope) async {
     if (_stored.containsKey(scope)) return;
     // Marked at once: the call screen asks again on every call update while this reads.
     _stored[scope] = null;
     try {
       await _read(scope);
+      await _decode(scope);
     } catch (_) {
       _stored.remove(scope); // the next ask reads again
       rethrow;
+    } finally {
+      // Even after a failed read: the call screen shows the default rather than staying black.
+      _done.add(scope);
+      notifyListeners();
     }
-    notifyListeners();
+  }
+
+  /// Decodes [scope]'s picked photo into Flutter's image cache, so the call screen draws it on its
+  /// first frame. Capped: a slow or broken file never holds the screen back.
+  Future<void> _decode(String scope) async {
+    final image = _stored[scope]?.image;
+    if (image == null) return;
+    final decoded = Completer<void>();
+    void finish() => decoded.isCompleted ? null : decoded.complete();
+    final stream = image.resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener((_, _) => finish(), onError: (_, _) => finish());
+    stream.addListener(listener);
+    await decoded.future.timeout(const Duration(milliseconds: 600), onTimeout: () {});
+    stream.removeListener(listener);
   }
 
   Future<void> loadPhoto(String contactId) async {
@@ -227,7 +255,10 @@ class CallBackgrounds extends ChangeNotifier {
 
   /// Reads every loaded background again (the main app may have changed them).
   Future<void> refresh() async {
-    await Future.wait(_stored.keys.toList().map(_read));
+    await Future.wait(_stored.keys.toList().map((scope) async {
+      await _read(scope);
+      await _decode(scope);
+    }));
     notifyListeners();
   }
 

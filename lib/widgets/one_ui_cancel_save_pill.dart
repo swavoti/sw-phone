@@ -103,7 +103,7 @@ class OneUIFloatingCancelSavePill extends StatelessWidget {
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   letterSpacing: -0.2,
-                  color: canSave ? context.palette.textPrimary : const Color(0xFF8E8E93),
+                  color: canSave ? context.palette.textPrimary : context.palette.textTertiary,
                 ),
               ),
             ),

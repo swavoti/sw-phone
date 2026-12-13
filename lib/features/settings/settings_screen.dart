@@ -10,6 +10,7 @@ import '../../core/telecom/telecom_bridge.dart';
 import '../../theme/one_ui_theme.dart';
 import '../../widgets/cos_subpage.dart';
 import '../../widgets/one_ui_subpage.dart';
+import '../../widgets/round_header_controls.dart';
 import '../../widgets/choice_row.dart';
 import '../contacts/manage_contacts_screen.dart';
 import '../../widgets/one_ui_toast.dart';
@@ -24,11 +25,16 @@ import 'call_settings_pages.dart';
 import 'dialing_settings_screen.dart';
 import 'display_settings_screen.dart';
 import 'help_feedback_screen.dart';
+import '../keypad/t9.dart';
+import '../search/search_screen.dart';
 import 'settings_search.dart';
 import 'software_update_screen.dart';
+import 'privacy_screen.dart';
 import 'support_screen.dart';
 import 'vip_calls_screen.dart';
+import '../../app/layout.dart';
 import '../../l10n/l10n.dart';
+import '../../core/ask_permission.dart';
 
 /// Call settings, plus a health check of everything incoming calls depend on.
 class SettingsScreen extends StatefulWidget {
@@ -40,6 +46,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObserver {
   final _telecom = TelecomBridge.instance;
+  final _searchKey = GlobalKey();
   Map<Object?, Object?> _health = const {};
   bool _bluetoothNames = true;
 
@@ -69,6 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    SettingsDirection.instance.add(ModalRoute.of(context));
     if (_loadStarted) return;
     _loadStarted = true;
     final animation = ModalRoute.of(context)?.animation;
@@ -151,6 +159,18 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           context.l10n.fullScreenOffSubtitle,
           () => _telecom.openSystemSettings('fullScreen'),
         ),
+      if (_health['ringPopupAllowed'] == false)
+        _problem(
+          context.l10n.ringPopupOff,
+          context.l10n.ringPopupOffSubtitle,
+          () => _telecom.openSystemSettings('ringChannel'),
+        ),
+      if (_health['xiaomiPopupsAllowed'] == false)
+        _problem(
+          context.l10n.xiaomiPopupsOff,
+          context.l10n.xiaomiPopupsOffSubtitle,
+          () => _telecom.openSystemSettings('xiaomiPermissions'),
+        ),
       if (BlockingRepository.instance.needsScreening && _health['screensCalls'] != true)
         _problem(context.l10n.blockingPaused, context.l10n.blockingPausedShort, () => _push(const BlockingScreen())),
       if (_health['vipRing'] == true && (_health['screensCalls'] != true || _health['dndAccess'] != true))
@@ -174,16 +194,35 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   Widget build(BuildContext context) {
     final problems = _problems;
     final l10n = context.l10n;
-    // Headed sections, each entry naming what's inside it, and a search over every row.
+    // Settings follows the language's own direction (right to left in Arabic), and so does every
+    // page opened from it (SettingsDirection); the rest of the app stays left to right.
+    return Directionality(
+      textDirection: WidgetsLocalizations.of(context).textDirection,
+      child: _page(context, problems, l10n),
+    );
+  }
+
+  Widget _page(BuildContext context, List<OneUIGroupItem> problems, AppLocalizations l10n) {
+    // Unheaded groups, each row saying what's inside it; the header's search covers every row.
     return OneUISubpage(
       title: l10n.callSettings,
-      builder: (context) => [
-        SettingsSearchPill(
-          onTap: () => _push(SettingsSearchScreen(recorder: _recorder != null, appCallLog: _appCallLog)),
+      // Search grows out of the button, as on Calls and Contacts.
+      action: SearchMorphSource(
+        key: _searchKey,
+        child: RoundIconButton(
+          icon: Icons.search_rounded,
+          tooltip: l10n.searchSettings,
+          onTap: () => openSearch(
+            context,
+            searchKey: _searchKey,
+            hint: l10n.searchSettings,
+            results: settingsSearchResults(recorder: _recorder != null, appCallLog: _appCallLog),
+          ).then((_) => mounted ? setState(() {}) : null),
         ),
+      ),
+      builder: (context) => [
         if (problems.isNotEmpty) OneUIGroupCard(headerTitle: l10n.needsAttention, items: problems),
         OneUIGroupCard(
-          headerTitle: l10n.sectionCalls,
           items: [
             OneUIGroupItem(
               title: l10n.incomingCallReminders,
@@ -209,6 +248,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             if (_recorder != null)
               OneUIGroupItem(
                 title: l10n.callRecording,
+                subtitle: l10n.callRecordingSubtitle,
                 onTap: () =>
                     Navigator.of(context)
                         .push(MaterialPageRoute<void>(builder: (_) => const CallRecordingScreen()))
@@ -217,7 +257,6 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           ],
         ),
         OneUIGroupCard(
-          headerTitle: l10n.sectionMakingCalls,
           items: [
             OneUIGroupItem(
               title: l10n.simCards,
@@ -237,18 +276,20 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           ],
         ),
         OneUIGroupCard(
-          headerTitle: l10n.sectionBlocking,
           items: [
-            OneUIGroupItem(title: l10n.blockAndFilter, onTap: () => _push(const BlockingScreen())),
             OneUIGroupItem(
-              title: l10n.callerIdentification,
-              subtitle: l10n.callerIdSpamApp,
-              onTap: () => _telecom.openSystemSettings('defaultApps'),
+              title: l10n.blockAndFilter,
+              subtitle: l10n.blockAndFilterSubtitle,
+              onTap: () => _push(const BlockingScreen()),
+            ),
+            OneUIGroupItem(
+              title: l10n.privacySecurity,
+              subtitle: l10n.privacySecuritySubtitle,
+              onTap: () => _push(const PrivacyScreen()),
             ),
           ],
         ),
         OneUIGroupCard(
-          headerTitle: l10n.sectionDisplay,
           items: [
             OneUIGroupItem(
               title: l10n.displayAndEffects,
@@ -263,26 +304,21 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           ],
         ),
         OneUIGroupCard(
-          headerTitle: l10n.sectionSystem,
           items: [
-            OneUIGroupItem(title: l10n.navContacts, onTap: () => _push(const ContactsSettingsScreen())),
-            OneUIGroupItem(title: l10n.notifications, onTap: () => _telecom.openSystemSettings('notifications')),
-            OneUIGroupItem(title: l10n.defaultApps, onTap: () => _telecom.openSystemSettings('defaultApps')),
             OneUIGroupItem(
-              title: l10n.carrierSettings,
-              subtitle: l10n.carrierSettingsSubtitle,
-              onTap: () => openSystemSetting(context, 'carrier'),
+              title: l10n.navContacts,
+              subtitle: l10n.contactsSettingsSubtitle,
+              onTap: () => _push(const ContactsSettingsScreen()),
             ),
-            if (_appCallLog)
-              OneUIGroupItem(
-                title: l10n.callsFromOtherApps,
-                subtitle: l10n.callsFromOtherAppsSubtitle,
-                onTap: () => openSystemSetting(context, 'voipCallLog'),
-              ),
             OneUIGroupItem(
               title: l10n.backUpRestore,
               subtitle: l10n.backUpRestoreSubtitle,
               onTap: () => _push(const BackupScreen()),
+            ),
+            OneUIGroupItem(
+              title: l10n.androidSettings,
+              subtitle: l10n.androidSettingsSubtitle,
+              onTap: () => _push(AndroidSettingsScreen(appCallLog: _appCallLog)),
             ),
           ],
         ),
@@ -319,10 +355,10 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
 
 /// A Needs attention row, also on the first-run onboarding's health check.
 OneUIGroupItem healthProblem(BuildContext context, String title, String subtitle, VoidCallback onFix) => OneUIGroupItem(
-  leading: const Icon(Icons.warning_amber_rounded, color: OneUITheme.accentRed),
+  leading: Icon(Icons.warning_amber_rounded, color: context.palette.error),
   title: title,
   subtitle: subtitle,
-  subtitleColor: OneUITheme.accentRed,
+  subtitleColor: context.palette.error,
   onTap: onFix,
   value: context.l10n.fix,
 );
@@ -330,7 +366,7 @@ OneUIGroupItem healthProblem(BuildContext context, String title, String subtitle
 /// Names the watch and earbuds in a call's audio menu.
 Future<void> allowBluetoothNames() async {
   // Android stops asking after two refusals; then only the app's settings page can grant it.
-  if (await Permission.bluetoothConnect.request().isPermanentlyDenied) await openAppSettings();
+  if (await Permission.bluetoothConnect.ask().isPermanentlyDenied) await openAppSettings();
 }
 
 /// A system screen that not every phone has (carrier settings, Contacts storage, Google's sync).
@@ -380,6 +416,13 @@ class _LanguageScreenState extends State<LanguageScreen> {
             subtitle: context.l10n.settingsAndroidLanguageSubtitle,
             onTap: () => openSystemSetting(context, 'language'),
           ),
+          // Russian and Arabic keys print their own letters only unless asked for the Latin ones too.
+          if (hasLocalKeyLetters(context.l10n.localeName))
+            switchRow(
+              context.l10n.keypadLatinLetters,
+              DialerPrefs.instance.keypadLatin,
+              DialerPrefs.instance.setKeypadLatin,
+            ),
         ],
       ),
     ],
@@ -411,4 +454,44 @@ class ContactsSettingsScreen extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Settings › Android settings: shortcuts to the phone's own screens that calls depend on.
+class AndroidSettingsScreen extends StatelessWidget {
+  const AndroidSettingsScreen({super.key, required this.appCallLog});
+
+  /// Android 17's switch for VoIP calls in Recents; earlier phones don't have it.
+  final bool appCallLog;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return CosSubpage(
+      title: l10n.androidSettings,
+      children: [
+        OneUIGroupCard(
+          items: [
+            OneUIGroupItem(title: l10n.notifications, onTap: () => openSystemSetting(context, 'notifications')),
+            OneUIGroupItem(title: l10n.defaultApps, onTap: () => openSystemSetting(context, 'defaultApps')),
+            OneUIGroupItem(
+              title: l10n.callerIdentification,
+              subtitle: l10n.callerIdSpamApp,
+              onTap: () => openSystemSetting(context, 'defaultApps'),
+            ),
+            OneUIGroupItem(
+              title: l10n.carrierSettings,
+              subtitle: l10n.carrierSettingsSubtitle,
+              onTap: () => openSystemSetting(context, 'carrier'),
+            ),
+            if (appCallLog)
+              OneUIGroupItem(
+                title: l10n.callsFromOtherApps,
+                subtitle: l10n.callsFromOtherAppsSubtitle,
+                onTap: () => openSystemSetting(context, 'voipCallLog'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }
