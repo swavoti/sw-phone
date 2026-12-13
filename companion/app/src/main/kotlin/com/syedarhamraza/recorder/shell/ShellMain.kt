@@ -6,7 +6,9 @@ import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ApplicationInfo
+import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
@@ -31,7 +33,7 @@ import kotlin.system.exitProcess
  *     CLASSPATH=<base.apk> app_process /system/bin com.syedarhamraza.recorder.shell.ShellMain <port> <token> <base.apk>
  *
  * Shell may record [MediaRecorder.AudioSource.VOICE_CALL] (both sides, straight from the call),
- * which installed apps can't. That's all it does: on 127.0.0.1:<port>, a connection that opens
+ * which installed apps can't; where a phone gives only zeros there, [SOURCES] has the fallbacks. That's all it does: on 127.0.0.1:<port>, a connection that opens
  * with the secret token gets the call's raw PCM, and nothing else is understood. It exits when
  * One Recorder is uninstalled or updated (the APK it runs from goes away).
  *
@@ -202,11 +204,213 @@ object ShellMain {
         null
     }
 
+    /**
+     * Where the call's audio is read from, tried in order. Some phones hand shell nothing but zeros
+     * from [MediaRecorder.AudioSource.VOICE_CALL]. The alternatives follow ShizuCallRecorder by kitsumed
+     * (GPL-3.0, github.com/kitsumed/ShizuCallRecorder), which offers these sources and detects a silenced capture:
+     * the two directions apart, then the microphone with the far side, which at worst keeps your voice.
+     */
+    private val SOURCES = listOf(
+        "voice call" to listOf(MediaRecorder.AudioSource.VOICE_CALL),
+        "uplink+downlink" to listOf(MediaRecorder.AudioSource.VOICE_UPLINK, MediaRecorder.AudioSource.VOICE_DOWNLINK),
+        "mic+playback" to listOf(MediaRecorder.AudioSource.MIC, PLAYBACK),
+        "mic+downlink" to listOf(MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_DOWNLINK),
+    )
+
+    /**
+     * Not an Android source: the far side as the phone plays it, caught in its mixer through a
+     * loopback audio policy ([openPlayback]). Reaches calls the modem doesn't carry (Wi-Fi calling on
+     * some phones, internet calls); shell may capture voice playback this way from Android 14.
+     */
+    private const val PLAYBACK = -1
+
+    /** An internet call's audio mode: start at [PLAYBACK], since the call sources carry nothing then. */
+    private fun firstSource(context: Context?): Int {
+        val mode = context?.getSystemService(AudioManager::class.java)?.mode ?: return 0
+        val internet = mode == AudioManager.MODE_IN_COMMUNICATION ||
+            (Build.VERSION.SDK_INT >= 33 && mode == AudioManager.MODE_COMMUNICATION_REDIRECT)
+        if (!internet) return 0
+        log("audio mode: internet call")
+        return SOURCES.indexOfFirst { PLAYBACK in it.second }
+    }
+
+    /** The audio policy behind each [PLAYBACK] recording, unregistered with it. */
+    private val policies = java.util.concurrent.ConcurrentHashMap<AudioRecord, Any>()
+
+    /**
+     * A recording of what's played for voice calls, through hidden AudioPolicy APIs (needs shell's
+     * MODIFY_AUDIO_ROUTING and CAPTURE_VOICE_COMMUNICATION_OUTPUT, Android 14+, and the shell context).
+     * Loopback-render keeps it playing in the earpiece. The AudioPolicy steps follow scrcpy's
+     * AudioPlaybackCapture (Apache-2.0, github.com/Genymobile/scrcpy); capturing voice-communication
+     * playback for calls (the usage rule and voiceCommunicationCaptureAllowed) follows ShizuCallRecorder
+     * by kitsumed (GPL-3.0, github.com/kitsumed/ShizuCallRecorder).
+     */
+    @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
+    private fun openPlayback(context: Context?): AudioRecord? {
+        if (Build.VERSION.SDK_INT < 34 || context == null) return null
+        var policy: Any? = null
+        return try {
+            val ruleClass = Class.forName("android.media.audiopolicy.AudioMixingRule")
+            val ruleBuilderClass = Class.forName("android.media.audiopolicy.AudioMixingRule\$Builder")
+            val ruleBuilder = ruleBuilderClass.getConstructor().newInstance()
+            ruleBuilderClass.getMethod("setTargetMixRole", Int::class.javaPrimitiveType)
+                .invoke(ruleBuilder, ruleClass.getField("MIX_ROLE_PLAYERS").getInt(null))
+            ruleBuilderClass.getMethod("addMixRule", Int::class.javaPrimitiveType, Any::class.java).invoke(
+                ruleBuilder, ruleClass.getField("RULE_MATCH_ATTRIBUTE_USAGE").getInt(null),
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).build(),
+            )
+            ruleBuilderClass.getMethod("voiceCommunicationCaptureAllowed", Boolean::class.javaPrimitiveType).invoke(ruleBuilder, true)
+            ruleBuilderClass.getMethod("allowPrivilegedPlaybackCapture", Boolean::class.javaPrimitiveType).invoke(ruleBuilder, true)
+            val rule = ruleBuilderClass.getMethod("build").invoke(ruleBuilder)
+
+            val mixClass = Class.forName("android.media.audiopolicy.AudioMix")
+            val mixBuilderClass = Class.forName("android.media.audiopolicy.AudioMix\$Builder")
+            val mixBuilder = mixBuilderClass.getConstructor(ruleClass).newInstance(rule)
+            mixBuilderClass.getMethod("setFormat", AudioFormat::class.java).invoke(
+                mixBuilder,
+                AudioFormat.Builder().setSampleRate(PLAYBACK_RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build(),
+            )
+            mixBuilderClass.getMethod("setRouteFlags", Int::class.javaPrimitiveType)
+                .invoke(mixBuilder, mixClass.getField("ROUTE_FLAG_LOOP_BACK_RENDER").getInt(null))
+            val mix = mixBuilderClass.getMethod("build").invoke(mixBuilder)
+
+            val policyClass = Class.forName("android.media.audiopolicy.AudioPolicy")
+            val policyBuilderClass = Class.forName("android.media.audiopolicy.AudioPolicy\$Builder")
+            val policyBuilder = policyBuilderClass.getConstructor(Context::class.java).newInstance(context)
+            policyBuilderClass.getMethod("addMix", mixClass).invoke(policyBuilder, mix)
+            policy = policyBuilderClass.getMethod("build").invoke(policyBuilder)
+            val result = AudioManager::class.java.getDeclaredMethod("registerAudioPolicyStatic", policyClass)
+                .apply { isAccessible = true }.invoke(null, policy) as Int
+            if (result != 0) {
+                policy = null // never registered
+                return log("playback: audio policy refused ($result)").let { null }
+            }
+            val record = policyClass.getMethod("createAudioRecordSink", mixClass).invoke(policy, mix) as AudioRecord?
+                ?: return log("playback: no recording from the policy").let { unregister(policy); null }
+            record.startRecording()
+            if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                record.release()
+                unregister(policy)
+                return log("playback: not recording").let { null }
+            }
+            policies[record] = policy!!
+            record
+        } catch (e: Throwable) {
+            policy?.let(::unregister)
+            val cause = generateSequence(e) { it.cause }.last()
+            log("playback: $cause")
+            null
+        }
+    }
+
+    @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
+    private fun unregister(policy: Any) {
+        runCatching {
+            AudioManager::class.java.getDeclaredMethod("unregisterAudioPolicyAsyncStatic", Class.forName("android.media.audiopolicy.AudioPolicy"))
+                .apply { isAccessible = true }.invoke(null, policy)
+        }.onFailure { log("playback: unregister failed: $it") }
+    }
+
+    private fun releaseRecord(record: AudioRecord) {
+        runCatching { record.stop() }
+        record.release()
+        policies.remove(record)?.let(::unregister)
+    }
+
+    /** Pure zeros this long from the start mean the source is blocked: a real line always has some noise. */
+    private const val SILENT_BYTES = RATE * 2 * 3
+
+    /** Every 16-bit little-endian sample in [buffer]'s first [n] bytes is exactly zero. */
+    fun silent(buffer: ByteArray, n: Int): Boolean {
+        for (i in 0 until n) if (buffer[i].toInt() != 0) return false
+        return true
+    }
+
+    /** Adds [src]'s first [n] bytes of 16-bit little-endian samples into [dst], clipped at full scale. */
+    fun mix(dst: ByteArray, src: ByteArray, n: Int) {
+        var i = 0
+        while (i + 1 < n) {
+            val a = (dst[i].toInt() and 0xff) or (dst[i + 1].toInt() shl 8)
+            val b = (src[i].toInt() and 0xff) or (src[i + 1].toInt() shl 8)
+            val sum = (a + b).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            dst[i] = sum.toByte()
+            dst[i + 1] = (sum shr 8).toByte()
+            i += 2
+        }
+    }
+
+    /** One or two recordings read as one mono stream. */
+    /** Privileged playback capture is capped at 16 kHz; [Capture] stretches it to [RATE]. */
+    private const val PLAYBACK_RATE = 16_000
+
+    /**
+     * [samples] 16-bit little-endian samples of [src], each stretched to [factor] in [dst] by straight
+     * lines to the next one (the last is held), up to [dstBytes] bytes.
+     */
+    fun upsample(src: ByteArray, samples: Int, factor: Int, dst: ByteArray, dstBytes: Int) {
+        fun at(i: Int) = ((src[2 * i].toInt() and 0xff) or (src[2 * i + 1].toInt() shl 8))
+        for (o in 0 until dstBytes / 2) {
+            val i = o / factor
+            val v = when {
+                samples == 0 -> 0
+                i >= samples - 1 -> at(samples - 1)
+                else -> at(i) + (at(i + 1) - at(i)) * (o % factor) / factor
+            }
+            dst[2 * o] = v.toByte()
+            dst[2 * o + 1] = (v shr 8).toByte()
+        }
+    }
+
+    /** One or two recordings read as one mono stream at [RATE]; the first runs at [RATE]. */
+    private class Capture(val name: String, private val records: List<AudioRecord>) {
+        private val extra = ByteArray(CHUNK_BYTES)
+        private val slow = ByteArray(CHUNK_BYTES)
+
+        /** Bytes read into [buffer], or a negative AudioRecord error. */
+        fun read(buffer: ByteArray): Int {
+            val n = records[0].read(buffer, 0, buffer.size)
+            if (n <= 0) return n
+            for (record in records.drop(1)) {
+                val factor = RATE / record.sampleRate
+                if (factor > 1) {
+                    val m = record.read(slow, 0, n / 2 / factor * 2)
+                    if (m <= 0) continue
+                    upsample(slow, m / 2, factor, extra, n)
+                    mix(buffer, extra, n)
+                } else {
+                    val m = record.read(extra, 0, n)
+                    if (m > 0) mix(buffer, extra, m)
+                }
+            }
+            return n
+        }
+
+        fun release() = records.forEach(::releaseRecord)
+    }
+
+    /** The first source from [from] that opens, tried with the shell context and then without. */
+    private fun capture(context: Context?, from: Int): Pair<Int, Capture>? {
+        for (i in from until SOURCES.size) {
+            val (name, sources) = SOURCES[i]
+            val records = mutableListOf<AudioRecord>()
+            for (source in sources) {
+                // A phone whose audio refuses the shell context still records on the plain path.
+                val record = if (source == PLAYBACK) openPlayback(context)
+                    else open(source, context) ?: context?.let { log("$name: retrying without the shell context"); open(source, null) }
+                if (record == null) break
+                records += record
+            }
+            if (records.size == sources.size) return i to Capture(name, records).also { log("source: $name") }
+            records.forEach(::releaseRecord)
+        }
+        return null
+    }
+
     /** One status byte (1 recording, 0 refused), then 48 kHz 16-bit mono little-endian PCM until One Recorder hangs up. */
     private fun stream(socket: Socket, context: Context?) {
         val out = socket.getOutputStream()
-        val record = open(context)
-        if (record == null) {
+        var (index, capture) = capture(context, firstSource(context)) ?: run {
             log("recording refused")
             out.write(0)
             return
@@ -215,30 +419,46 @@ object ShellMain {
             out.write(1)
             log("recording")
             val buffer = ByteArray(CHUNK_BYTES)
+            // Zeros since this source opened; null once it has given real audio, or no other source is left.
+            var zeros: Int? = if (index < SOURCES.lastIndex) 0 else null
             while (true) {
-                val n = record.read(buffer, 0, buffer.size)
+                val n = capture.read(buffer)
                 if (n < 0) {
                     log("audio read error $n")
                     break
                 }
-                if (n > 0) out.write(buffer, 0, n)
+                if (n == 0) continue
+                out.write(buffer, 0, n)
+                val z = zeros ?: continue
+                zeros = if (!silent(buffer, n)) null else z + n
+                if ((zeros ?: 0) < SILENT_BYTES) continue
+                val next = capture(context, index + 1)
+                if (next == null) {
+                    log("${capture.name} silent, no other source opened")
+                    zeros = null
+                    continue
+                }
+                log("${capture.name} silent for 3 s: switching")
+                capture.release()
+                index = next.first
+                capture = next.second
+                zeros = if (index < SOURCES.lastIndex) 0 else null
             }
         } catch (_: IOException) {
             // One Recorder closed the connection: the recording is over.
         } finally {
             log("recording ended")
-            runCatching { record.stop() }
-            record.release()
+            capture.release()
         }
     }
 
     @SuppressLint("MissingPermission") // the shell user holds RECORD_AUDIO and CAPTURE_AUDIO_OUTPUT
-    private fun open(context: Context?): AudioRecord? {
+    private fun open(source: Int, context: Context?): AudioRecord? {
         val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (min <= 0) return log("no buffer size: $min").let { null }
         val record = try {
             AudioRecord.Builder()
-                .setAudioSource(MediaRecorder.AudioSource.VOICE_CALL)
+                .setAudioSource(source)
                 .setAudioFormat(
                     AudioFormat.Builder().setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build(),
@@ -265,6 +485,8 @@ object ShellMain {
      * A context that says it's the shell app, so the audio system attributes the recording to
      * com.android.shell (whose uid this is). Adapted from scrcpy's FakeContext and Workarounds
      * (Apache-2.0, github.com/Genymobile/scrcpy), which record audio from app_process the same way.
+     * The system-thread flag and ConfigurationController came to us through ShizuCallRecorder by
+     * kitsumed (GPL-3.0, github.com/kitsumed/ShizuCallRecorder), whose ShellWorkarounds apply them from scrcpy.
      */
     @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
     private fun shellContext(): Context? = runCatching {
@@ -272,6 +494,16 @@ object ShellMain {
         val activityThreadClass = Class.forName("android.app.ActivityThread")
         val activityThread = activityThreadClass.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
         activityThreadClass.getDeclaredField("sCurrentActivityThread").apply { isAccessible = true }.set(null, activityThread)
+        // A system thread, as scrcpy's Workarounds make it: system paths skip app-only checks for it.
+        runCatching { activityThreadClass.getDeclaredField("mSystemThread").apply { isAccessible = true }.setBoolean(activityThread, true) }
+        // Android 12+ reads ActivityThread's ConfigurationController while making the system context;
+        // left null it throws there (seen on a Galaxy S25, Android 17).
+        runCatching {
+            val controllerClass = Class.forName("android.app.ConfigurationController")
+            val controller = controllerClass.getDeclaredConstructor(Class.forName("android.app.ActivityThreadInternal"))
+                .apply { isAccessible = true }.newInstance(activityThread)
+            activityThreadClass.getDeclaredField("mConfigurationController").apply { isAccessible = true }.set(activityThread, controller)
+        }.onFailure { log("configuration controller: $it") }
         // Some audio policy paths read the current app's ApplicationInfo.
         runCatching {
             val bindClass = Class.forName("android.app.ActivityThread\$AppBindData")
@@ -288,7 +520,11 @@ object ShellMain {
             activityThreadClass.getDeclaredField("mInitialApplication").apply { isAccessible = true }.set(activityThread, app)
         }
         shell
-    }.onFailure { log("shell context: $it") }.getOrNull()
+    }.onFailure { e ->
+        // Reflection wraps the real error: log the innermost cause and where it came from.
+        val cause = generateSequence(e) { it.cause }.last()
+        log("shell context: $cause at ${cause.stackTrace.take(3).joinToString(" < ")}")
+    }.getOrNull()
 
     private class ShellContext(base: Context) : ContextWrapper(base) {
         override fun getPackageName() = SHELL
