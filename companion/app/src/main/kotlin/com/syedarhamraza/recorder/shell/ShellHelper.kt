@@ -229,15 +229,22 @@ object ShellHelper {
     /**
      * Starts the helper over Wireless debugging, or a computer's `adb tcpip 5555`. Switches Wireless debugging on first when it's off
      * and One Recorder may ([canRestart]), and back off afterwards if the helper survives that
-     * (all of debugging, while [hiding]). Blocks for up to about 20 s.
+     * (all of debugging, while [hiding]). Blocks for up to about 20 s. [offline] is for [NoWifiStart]'s
+     * hotspot; anything else away from Wi-Fi fails at once.
      */
     @Synchronized
-    fun start(context: Context): Boolean {
+    fun start(context: Context, offline: Boolean = false): Boolean {
         if (!supported()) return false
         // Not paired, a computer's `adb tcpip 5555` still lets it start: Allow debugging trusts the key.
         if (!paired(context) && !Adb.localOpen()) {
             startFailed = true
             RecLog.w("start: not paired, no adb tcpip port")
+            return false
+        }
+        // Wireless debugging only runs on Wi-Fi: without it, looking for its port over mDNS just times out.
+        if (!offline && !onWifi(context) && !Adb.localOpen()) {
+            startFailed = true
+            RecLog.w("start: no Wi-Fi, no adb tcpip port")
             return false
         }
         if (running(context)) {
