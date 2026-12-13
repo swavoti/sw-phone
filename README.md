@@ -133,6 +133,15 @@ Bug reports, translations and pull requests are welcome.
 - **Change the code:** start with [CONTRIBUTING.md](CONTRIBUTING.md). [AGENTS.md](AGENTS.md) is the architecture guide, for people and coding agents alike.
 - **Found a security problem?** Report it privately as described in [SECURITY.md](SECURITY.md), not in an issue.
 
+## Built on the work of others
+
+One Recorder stands on these open-source projects:
+
+- **[scrcpy](https://github.com/Genymobile/scrcpy)** by Genymobile (Apache-2.0): how to record call audio as Android's shell user, the setup that lets that process act like an app, and capturing what the phone plays.
+- **[libadb-android](https://github.com/MuntashirAkon/libadb-android)** by Muntashir Al-Islam: One Recorder's built-in ADB client, which pairs with Wireless debugging and starts the recording service.
+- **[Shizuku](https://github.com/RikkaApps/Shizuku)** by RikkaApps and its forks **[Shizuku by thedjchi](https://github.com/thedjchi/Shizuku)** and **[Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next)** by rushiranpise (all Apache-2.0): running code as the shell user without root, keeping it running with Developer options off so banking apps open, and the experimental start without Wi-Fi.
+- **[ShizuCallRecorder](https://github.com/kitsumed/ShizuCallRecorder)** by kitsumed (GPL-3.0): the other audio sources One Recorder tries when a phone hands it silence, and recording internet and Wi-Fi calls from what the phone plays.
+
 ## Translations
 
 Thanks to the people who translated or reviewed One Dialer in their language:
