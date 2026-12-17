@@ -16,7 +16,7 @@ void main() {
     saved.clear();
     native = {};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/telecom'),
+      const MethodChannel('co.za.swavoti.phone/telecom'),
       (call) async {
         if (call.method == 'setCallSetting') saved.add(call.arguments);
         return call.method == 'getCallSettings' ? native : null;

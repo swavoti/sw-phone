@@ -21,7 +21,7 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.syedarhamraza.dialer"
+    namespace = "co.za.swavoti.phone"
     // permission_handler_android requires compiling against API 37.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
@@ -41,8 +41,7 @@ android {
     }
 
     defaultConfig {
-        // Play listing id; differs from the Kotlin namespace, which stays com.syedarhamraza.dialer.
-        applicationId = "com.syedarhamraza.onedialer"
+        applicationId = "co.za.swavoti.phone"
         // 29 = Android 10: RoleManager.ROLE_DIALER and the modern Telecom APIs.
         minSdk = 29
         targetSdk = flutter.targetSdkVersion

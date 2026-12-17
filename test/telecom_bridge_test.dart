@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('com.syedarhamraza.dialer/telecom');
+  const channel = MethodChannel('co.za.swavoti.phone/telecom');
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final calls = <MethodCall>[];
   var error = 'NO_CALL';

@@ -88,11 +88,11 @@ void main() {
       ContactsRepository.instance.debugSetContacts([]);
       CallLogRepository.instance.calls.value = [];
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      for (final channel in ['flutter_contacts', 'com.syedarhamraza.dialer/call_state']) {
+      for (final channel in ['flutter_contacts', 'co.za.swavoti.phone/call_state']) {
         messenger.setMockMethodCallHandler(MethodChannel(channel), (_) async => null);
       }
       messenger.setMockMethodCallHandler(
-        const MethodChannel('com.syedarhamraza.dialer/telecom'),
+        const MethodChannel('co.za.swavoti.phone/telecom'),
         (c) async => c.method == 'getBlocking' ? <String, Object>{} : null,
       );
     });

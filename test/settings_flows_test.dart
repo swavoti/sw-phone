@@ -30,7 +30,7 @@ void main() {
     recorder = null;
     SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
+    messenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/telecom'), (call) async {
       telecom.add(call);
       return switch (call.method) {
         'getBlocking' => <String, Object?>{},

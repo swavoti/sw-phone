@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets('a call Android refuses says so instead of doing nothing', (tester) async {
     final messenger = tester.binding.defaultBinaryMessenger;
-    const channel = MethodChannel('com.syedarhamraza.dialer/telecom');
+    const channel = MethodChannel('co.za.swavoti.phone/telecom');
     messenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method == 'placeCall' || call.method == 'callBack') throw PlatformException(code: 'NO_PERMISSION');
       return null;

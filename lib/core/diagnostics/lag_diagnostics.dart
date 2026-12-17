@@ -50,7 +50,7 @@ class LagDiagnostics with WidgetsBindingObserver {
     Future<void> Function(Map<String, dynamic>)? upload,
     int Function()? monotonicMicros,
     bool Function()? sample,
-  }) : _channel = channel ?? const MethodChannel('com.syedarhamraza.dialer/diagnostics'),
+  }) : _channel = channel ?? const MethodChannel('co.za.swavoti.phone/diagnostics'),
        _upload = upload ?? uploadToFirebase,
        _sample = sample ?? (() => Random().nextInt(20) == 0),
        // FrameTiming timestamps use the engine's monotonic clock, the same one as Timeline.now.

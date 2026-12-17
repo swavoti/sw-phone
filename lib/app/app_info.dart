@@ -1,6 +1,6 @@
 /// Store-facing app details.
 abstract final class AppInfo {
-  static const name = 'One Dialer';
+  static const name = 'Sw-phone';
 
   /// Required by Google Play for apps using call-log and phone permissions. Must be live before release
   /// (source: `docs/privacy-policy.md`).
@@ -20,5 +20,5 @@ abstract final class AppInfo {
   static const discordUrl = 'https://discord.gg/yyKKr5nxbk';
 
   /// Settings › Support One Dialer's Rate on Google Play and Share One Dialer.
-  static const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.syedarhamraza.onedialer';
+  static const playStoreUrl = 'https://play.google.com/store/apps/details?id=co.za.swavoti.phone';
 }

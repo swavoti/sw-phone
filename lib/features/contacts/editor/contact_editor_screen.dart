@@ -772,7 +772,7 @@ class _ContactEditorScreenState extends State<ContactEditorScreen> {
     return EditorCard(
       children: [
         InkWell(
-          customBorder: OneUITheme.cardShape,
+          borderRadius: BorderRadius.circular(12),
           onTap: () async {
             final String? picked;
             try {
@@ -1212,7 +1212,7 @@ class _ContactEditorScreenState extends State<ContactEditorScreen> {
     return EditorCard(
       children: [
         InkWell(
-          customBorder: OneUITheme.cardShape,
+          borderRadius: BorderRadius.circular(12),
           onTap: _groups.isEmpty ? null : () => _chooseGroups(form),
           child: EditorRow(
             icon: CupertinoIcons.person_3,

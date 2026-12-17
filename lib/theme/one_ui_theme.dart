@@ -112,32 +112,32 @@ class OneUITheme {
     return (width('sans-serif') / width('GlassNumeral') - 1).abs() < 0.03;
   }
 
-  static final ThemeData darkTheme = _theme(Brightness.dark);
-  static final ThemeData _lightFull = _theme(Brightness.light, OneUIPalette.light);
-  static final ThemeData _lightFlat = _theme(Brightness.light, OneUIPalette.lightFlat);
+  /// Material 3 dynamic seed color from Android 12+ (`system_accent1_500`), or null for default green.
+  static final ValueNotifier<Color?> dynamicSeed = ValueNotifier(null);
 
-  /// Light mode's page colours follow the effects level (see [OneUIPalette.lightFlat]).
-  static ThemeData get lightTheme => OneUIEffectsController.instance.isFull ? _lightFull : _lightFlat;
+  static ThemeData get darkTheme => _theme(Brightness.dark);
 
-  static ThemeData _theme(Brightness brightness, [OneUIPalette p = OneUIPalette.dark]) {
-    return ThemeData(
+  /// Light mode's page colours follow the device theme & dynamic colors.
+  static ThemeData get lightTheme => _theme(Brightness.light);
+
+  static ThemeData _theme(Brightness brightness) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: dynamicSeed.value ?? accentGreen,
       brightness: brightness,
-      scaffoldBackgroundColor: p.page,
-      primaryColor: p.accent,
-      canvasColor: p.page,
-      cardColor: p.card,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      scaffoldBackgroundColor: scheme.surface,
+      primaryColor: scheme.primary,
+      canvasColor: scheme.surface,
+      cardColor: scheme.surfaceContainerLow,
       // The phone's own font. ColorOS and realme UI keep sans-serif on Roboto and name OPPO Sans
       // 'sys-sans-en' in fonts.xml (their framework swaps it in Java, which Flutter never sees);
       // elsewhere that family is missing and sans-serif follows OEM font themes (vivo's VivoFont.ttf).
       fontFamily: fontFamily,
       fontFamilyFallback: const ['sans-serif'],
-      colorScheme: (brightness == Brightness.light ? const ColorScheme.light() : const ColorScheme.dark()).copyWith(
-        surface: p.page,
-        primary: p.accent,
-        secondary: p.green,
-        error: p.error,
-        onSurface: p.textPrimary,
-      ),
+      colorScheme: scheme,
       appBarTheme: AppBarTheme(
         // A transparent bar would otherwise pick white status icons on the light page.
         systemOverlayStyle: brightness == Brightness.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
@@ -146,7 +146,7 @@ class OneUITheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
-      dividerTheme: DividerThemeData(color: p.divider, thickness: 0.8),
+      dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 0.8),
       // Slide, like One UI. Android's default zoom transition fades whole pages, which
       // costs a full-screen save layer every frame of every push and pop.
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -182,7 +182,34 @@ class OneUIPalette {
     required this.yellow,
     required this.controls,
     required this.mask,
+    required this.isLight,
   });
+
+  factory OneUIPalette.fromColorScheme(ColorScheme scheme) {
+    final light = scheme.brightness == Brightness.light;
+    return OneUIPalette._(
+      page: scheme.surface,
+      card: scheme.surfaceContainerLow,
+      cardHighlight: scheme.surfaceContainerHigh,
+      pill: scheme.surfaceContainerHighest,
+      textPrimary: scheme.onSurface,
+      textSecondary: scheme.onSurfaceVariant,
+      textTertiary: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+      sectionHeader: scheme.onSurfaceVariant,
+      divider: scheme.outlineVariant,
+      pillActive: scheme.secondaryContainer,
+      accent: scheme.primary,
+      accentText: scheme.primary,
+      green: OneUITheme.accentGreen,
+      red: scheme.error,
+      error: scheme.error,
+      orange: OneUITheme.accentOrange,
+      yellow: const Color(0xFFE5A100),
+      controls: scheme.outline,
+      mask: scheme.scrim.withValues(alpha: light ? 0.32 : 0.6),
+      isLight: light,
+    );
+  }
 
   final Color page;
   final Color card;
@@ -218,6 +245,7 @@ class OneUIPalette {
 
   /// The scrim behind dialogs and sheets (couiColorMask).
   final Color mask;
+  final bool isLight;
 
   /// Light mode's flat glass fills (dark mode keeps [OneUIEffectsController]'s).
   static const lightFloating = Color(0xE6FFFFFF);
@@ -235,8 +263,6 @@ class OneUIPalette {
     BoxShadow(color: Color(0x29000000), blurRadius: 40, offset: Offset(0, 12)),
     BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 2)),
   ];
-
-  bool get isLight => identical(this, light) || identical(this, lightFlat);
 
   /// [g], a black page fade, redrawn in the light page colour (same alphas).
   LinearGradient tint(LinearGradient g) => isLight
@@ -268,6 +294,7 @@ class OneUIPalette {
     yellow: Color(0xFFE5A100),
     controls: Color(0x40FFFFFF),
     mask: Color(0x99000000),
+    isLight: false,
   );
 
   /// ColorOS 17 light: grey page, white cards, black text.
@@ -291,6 +318,7 @@ class OneUIPalette {
     yellow: Color(0xFFFFB200),
     controls: Color(0x29000000),
     mask: Color(0x33000000),
+    isLight: true,
   );
 
   /// Light mode below full effects: a darker grey page (ColorOS's solid fill), so the
@@ -315,13 +343,10 @@ class OneUIPalette {
     yellow: Color(0xFFFFB200),
     controls: Color(0x29000000),
     mask: Color(0x33000000),
+    isLight: true,
   );
 }
 
 extension OneUIPaletteContext on BuildContext {
-  // The light theme is rebuilt per effects level (DialerApp), so reading the level here still
-  // rebuilds dependents through Theme.of when it changes.
-  OneUIPalette get palette => Theme.of(this).brightness == Brightness.light
-      ? (OneUIEffectsController.instance.isFull ? OneUIPalette.light : OneUIPalette.lightFlat)
-      : OneUIPalette.dark;
+  OneUIPalette get palette => OneUIPalette.fromColorScheme(Theme.of(this).colorScheme);
 }

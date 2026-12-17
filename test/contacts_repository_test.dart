@@ -52,7 +52,7 @@ void main() {
 
   testWidgets('the call screen looks up only its caller, matched as Android matches them', (tester) async {
     final asked = <MethodCall>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/data'), (
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/data'), (
       call,
     ) async {
       asked.add(call);
@@ -88,7 +88,7 @@ void main() {
     final slow = Completer<List<Object?>>();
     var loads = 0;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/data'),
+      const MethodChannel('co.za.swavoti.phone/data'),
       (_) => ++loads == 1 ? slow.future : Future.value([row('New')]),
     );
     final repo = ContactsRepository.instance;
@@ -105,7 +105,7 @@ void main() {
 
   testWidgets('a refused read keeps the last contacts instead of throwing', (tester) async {
     var refuse = false;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/data'), (
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/data'), (
       _,
     ) async {
       // Samsung's provider on Android 15 (Crashlytics 1.0.0): a SecurityException from the read.
@@ -150,7 +150,7 @@ void main() {
       <String>[],
     ];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/data'),
+      const MethodChannel('co.za.swavoti.phone/data'),
       (_) async => [row('Ann')],
     );
     final repo = ContactsRepository.instance;
@@ -166,7 +166,7 @@ void main() {
 
     // Once the real read has answered, an older copy never replaces it.
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/data'),
+      const MethodChannel('co.za.swavoti.phone/data'),
       (_) async => [row('Bea')],
     );
     repo.reload();
@@ -247,7 +247,7 @@ void main() {
   ) async {
     final asked = <List<Object?>>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/telecom'),
+      const MethodChannel('co.za.swavoti.phone/telecom'),
       (call) async {
         if (call.method != 'getPhotos') return null;
         final ids = ((call.arguments as Map)['ids'] as List).cast<int>();
@@ -259,7 +259,7 @@ void main() {
     );
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('com.syedarhamraza.dialer/telecom'),
+        const MethodChannel('co.za.swavoti.phone/telecom'),
         null,
       ),
     );

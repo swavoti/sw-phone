@@ -21,7 +21,7 @@ void main() {
 
   setUp(() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    for (final name in ['flutter_contacts', 'com.syedarhamraza.dialer/telecom']) {
+    for (final name in ['flutter_contacts', 'co.za.swavoti.phone/telecom']) {
       messenger.setMockMethodCallHandler(MethodChannel(name), (_) async => null);
     }
     ContactsRepository.instance.contacts.value = [

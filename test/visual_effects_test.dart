@@ -26,7 +26,7 @@ void main() {
   // First: DialerPrefs keeps the first in-memory store for the whole file, so a level saved by a
   // later test would hide the default.
   test("the phone's chip sets the level until one is saved", () async {
-    const channel = MethodChannel('com.syedarhamraza.dialer/telecom');
+    const channel = MethodChannel('co.za.swavoti.phone/telecom');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     Object? tier = 'off';
     messenger.setMockMethodCallHandler(

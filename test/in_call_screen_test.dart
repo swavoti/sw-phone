@@ -30,7 +30,7 @@ Finder control(String label) => find.descendant(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final nativeCalls = <MethodCall>[];
-  const events = 'com.syedarhamraza.dialer/call_state';
+  const events = 'co.za.swavoti.phone/call_state';
   const codec = StandardMethodCodec();
   var meet = false;
   setUp(() {
@@ -43,7 +43,7 @@ void main() {
       if (call.method.startsWith('permissions.')) return 'denied';
       return null;
     });
-    messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
+    messenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/telecom'), (call) async {
       nativeCalls.add(call);
       if (call.method == 'getSims') {
         return [
@@ -194,7 +194,7 @@ void main() {
 
   testWidgets('a tap on our camera tile swaps it with their picture', (tester) async {
     final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
+    messenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/telecom'), (call) async {
       if (call.method == 'videoTextures') return {'remote': 1, 'local': 2};
       return null;
     });
@@ -721,7 +721,7 @@ void main() {
   testWidgets('controls rise in when the call screen opens', (tester) async {
     await open(tester);
     tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      'com.syedarhamraza.dialer/call_state',
+      'co.za.swavoti.phone/call_state',
       const StandardMethodCodec().encodeSuccessEnvelope({
         'calls': [call('dialing')],
         'audio': {
@@ -783,7 +783,7 @@ void main() {
     await emit(tester, [call('active')]);
     expect(find.text('Muted'), findsNothing);
     tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      'com.syedarhamraza.dialer/call_state',
+      'co.za.swavoti.phone/call_state',
       const StandardMethodCodec().encodeSuccessEnvelope({
         'calls': [call('active')],
         'audio': {

@@ -87,7 +87,7 @@ void main() {
     setUp(() {
       native.clear();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('com.syedarhamraza.dialer/telecom'),
+        const MethodChannel('co.za.swavoti.phone/telecom'),
         (c) async {
           native.add(c);
           if (c.method == 'getSims') {

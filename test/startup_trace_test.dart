@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets('launch steps reach native before diagnostics start, first frame included', (tester) async {
     final steps = <String>[];
-    const channel = MethodChannel('com.syedarhamraza.dialer/diagnostics');
+    const channel = MethodChannel('co.za.swavoti.phone/diagnostics');
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method == 'startup') {
         final args = call.arguments as Map;

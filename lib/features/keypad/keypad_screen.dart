@@ -374,11 +374,11 @@ class _KeypadScreenState extends State<KeypadScreen> with WidgetsBindingObserver
           child: LayoutBuilder(
             builder: (context, constraints) {
               final clearance = navBarClearance(context);
-              final keyHeight = ((constraints.maxHeight - clearance) * 0.08).clamp(44.0, 60.0);
-              // Handle, five rows of keys and their gaps, then the nav bar.
-              final sheetHeight = _sideMargin + keyHeight * 5 + _gap * 4 + 12 + clearance;
-              // Concentric with the corner keys' round ends: their radius plus the margin around them.
-              final sheetCorners = BorderRadius.vertical(top: Radius.circular(keyHeight / 2 + _sideMargin));
+              const sheetBottomPad = 8.0;
+              final keyHeight = ((constraints.maxHeight - sheetBottomPad) * 0.08).clamp(44.0, 60.0);
+              // Handle, five rows of keys and their gaps, then bottom padding.
+              final sheetHeight = _sideMargin + keyHeight * 5 + _gap * 4 + 12 + sheetBottomPad;
+              const sheetCorners = BorderRadius.vertical(top: Radius.circular(20));
               final top = MediaQuery.paddingOf(context).top;
               return Stack(
                 children: [
@@ -499,7 +499,7 @@ class _KeypadScreenState extends State<KeypadScreen> with WidgetsBindingObserver
                                               onBackspace: _backspace,
                                               onClear: () => widget.input.value = '',
                                             ),
-                                            SizedBox(height: 12 + clearance),
+                                            const SizedBox(height: 12 + sheetBottomPad),
                                           ],
                                         ),
                                       ),

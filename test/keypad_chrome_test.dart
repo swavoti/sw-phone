@@ -18,8 +18,8 @@ void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
     for (final name in [
-      'com.syedarhamraza.dialer/telecom',
-      'com.syedarhamraza.dialer/call_state',
+      'co.za.swavoti.phone/telecom',
+      'co.za.swavoti.phone/call_state',
       'flutter_contacts',
     ]) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -117,7 +117,7 @@ void main() {
   testWidgets('tapping a call opens its page or writes it in the keypad, never calls', (tester) async {
     final native = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/telecom'),
+      const MethodChannel('co.za.swavoti.phone/telecom'),
       (call) async {
         native.add(call);
         return null;
@@ -154,7 +154,7 @@ void main() {
     ) async {
       final native = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('com.syedarhamraza.dialer/telecom'),
+        const MethodChannel('co.za.swavoti.phone/telecom'),
         (call) async {
           native.add(call);
           if (call.method == 'getSims') {

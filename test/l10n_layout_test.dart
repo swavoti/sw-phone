@@ -44,7 +44,7 @@ import 'real_font.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const previews = bool.fromEnvironment('L10N_PREVIEWS');
-  const events = 'com.syedarhamraza.dialer/call_state';
+  const events = 'co.za.swavoti.phone/call_state';
 
   setUpAll(loadRealFont);
 
@@ -64,7 +64,7 @@ void main() {
       if (call.method.startsWith('permissions.')) return 'granted';
       return null;
     });
-    messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
+    messenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/telecom'), (call) async {
       return switch (call.method) {
         'getSims' => [
           {'id': 'a', 'label': 'SIM 1'},

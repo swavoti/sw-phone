@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
@@ -52,12 +52,17 @@ class RecentsScreen extends StatefulWidget {
   State<RecentsScreen> createState() => _RecentsScreenState();
 }
 
-class _RecentsScreenState extends State<RecentsScreen> {
+class _RecentsScreenState extends State<RecentsScreen> with SingleTickerProviderStateMixin {
   static final _noInput = ValueNotifier('');
   final _repo = CallLogRepository.instance;
   final _menuKey = GlobalKey();
   final _searchKey = GlobalKey();
   CallFilter _filter = CallFilter.all;
+  late final TabController _tabController = TabController(length: 2, vsync: this)
+    ..addListener(() {
+      final next = _tabController.index == 1 ? CallFilter.missed : CallFilter.all;
+      if (next != _filter) setState(() => _filter = next);
+    });
 
   /// Only calls VoIP apps (WhatsApp...) shared with the call log; combines with All/Missed.
   bool _appsOnly = false;
@@ -118,6 +123,7 @@ class _RecentsScreenState extends State<RecentsScreen> {
   void dispose() {
     DialerPrefs.instance.changes.removeListener(_loadPrefs);
     _repo.calls.removeListener(_loadNotes);
+    _tabController.dispose();
     _selectionChanged.dispose();
     _collapse.dispose();
     super.dispose();
@@ -361,8 +367,6 @@ class _RecentsScreenState extends State<RecentsScreen> {
                     final number = (widget.dialInput ?? _noInput).value;
                     final controls = _HeaderControls(
                       selecting: selecting,
-                      filterIndex: _filter == CallFilter.missed ? 1 : 0,
-                      onFilter: (i) => setState(() => _filter = i == 1 ? CallFilter.missed : CallFilter.all),
                       allSelected: _allSelected,
                       onToggleSelectAll: _toggleSelectAll,
                       onCancel: _endSelection,
@@ -421,6 +425,18 @@ class _RecentsScreenState extends State<RecentsScreen> {
                     SliverToBoxAdapter(
                       // The big title's place; it's drawn over the list (ShiftingTitle).
                       child: Padding(padding: const EdgeInsets.only(bottom: 8), child: ShiftingTitle.spacer(context)),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: TabBar(
+                          controller: _tabController,
+                          tabs: [
+                            Tab(text: context.l10n.all),
+                            Tab(text: context.l10n.recentsFilterMissed),
+                          ],
+                        ),
+                      ),
                     ),
                     if (!_repo.hasAccess.value)
                       _Empty(
@@ -481,12 +497,11 @@ class _RecentsScreenState extends State<RecentsScreen> {
     );
   }
 
-  /// With big top buttons (a small App size) All | Missed slides left beside Search; the docked
-  /// title gives way if it would reach it. The controls are laid out at width / scale.
+  /// The docked title gives way if it would reach Search.
   bool _titleClash(BuildContext context, double width) {
     final scale = headerScale(context);
-    final tabsLeft = _HeaderControls.tabsLeftFor(context, width / scale) * scale;
-    return ShiftingTitle.rightEdge(context, context.l10n.navCalls) + 8 > tabsLeft;
+    final searchLeft = (width / scale - _HeaderControls._edge - _HeaderControls._button * 2 - _HeaderControls._gap) * scale;
+    return ShiftingTitle.rightEdge(context, context.l10n.navCalls) + 8 > searchLeft;
   }
 
   Widget _row(BuildContext context, List<CallGroup> groups, int i, DateTime now) {
@@ -571,14 +586,12 @@ Widget _swipe({
 
 /// The Calls header, one set of glass controls that morph between two states
 /// instead of swapping:
-/// - normal: All | Missed centred, search and menu on the right;
-/// - selecting: the pill slides to the left edge and becomes Cancel, search slides into
+/// - normal: search and menu on the right;
+/// - selecting: Cancel slides in on the left, search slides into
 ///   menu and fades, and menu grows into Select all / Deselect all (ColorOS).
 class _HeaderControls extends StatelessWidget {
   const _HeaderControls({
     required this.selecting,
-    required this.filterIndex,
-    required this.onFilter,
     required this.allSelected,
     required this.onToggleSelectAll,
     required this.onCancel,
@@ -588,8 +601,6 @@ class _HeaderControls extends StatelessWidget {
   });
 
   final bool selecting;
-  final int filterIndex;
-  final ValueChanged<int> onFilter;
   final bool allSelected;
   final VoidCallback onToggleSelectAll;
   final VoidCallback onCancel;
@@ -609,17 +620,6 @@ class _HeaderControls extends StatelessWidget {
   /// First half of a morph: the old content fades out; second half: the new fades in.
   static double _out(double t) => (1 - t * 2).clamp(0.0, 1.0);
   static double _in(double t) => (t * 2 - 1).clamp(0.0, 1.0);
-  static double _lerp(double a, double b, double t) => a + (b - a) * t;
-
-  /// Where All | Missed starts in a header [w] wide: centred, or beside Search when centred would
-  /// touch it (big top buttons lay the header out narrower).
-  static List<String> tabLabels(BuildContext context) => [context.l10n.all, context.l10n.recentsFilterMissed];
-
-  static double tabsLeftFor(BuildContext context, double w) {
-    final tabs = FilterTabs.sizeFor(context, tabLabels(context));
-    final searchLeft = w - _edge - _button - _gap - _button;
-    return math.min((w - tabs.width) / 2, searchLeft - _gap - tabs.width);
-  }
 
   Widget _morph(BuildContext context, bool on, Widget Function(double t) builder) => TweenAnimationBuilder<double>(
     tween: Tween(end: on ? 1 : 0),
@@ -642,7 +642,6 @@ class _HeaderControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = FilterTabs.sizeFor(context, tabLabels(context));
     return SizedBox(
       height: _button,
       child: LayoutBuilder(
@@ -650,7 +649,6 @@ class _HeaderControls extends StatelessWidget {
           final w = box.maxWidth;
           final menuLeft = w - _edge - _button;
           final searchLeft = menuLeft - _gap - _button;
-          final tabsLeft = tabsLeftFor(context, w);
           final cancelWidth = SelectionPillLabel.widthFor(context, context.l10n.cancel);
           final selectAllWidth = SelectionPillLabel.widthFor(
             context,
@@ -665,7 +663,7 @@ class _HeaderControls extends StatelessWidget {
                 // Search slides under the menu button while selecting: its icon fades, its glass
                 // stays solid (fading the glass itself drew it offscreen every frame).
                 Positioned(
-                  left: _lerp(searchLeft, menuLeft, sel),
+                  left: lerpDouble(searchLeft, menuLeft, sel),
                   child: IgnorePointer(
                     ignoring: selecting,
                     child: SearchMorphSource(
@@ -694,7 +692,7 @@ class _HeaderControls extends StatelessWidget {
                   curve: FilterTabs.thumbSpring,
                   builder: (context, labelWidth, _) => Positioned(
                     right: _edge,
-                    width: _lerp(_button, labelWidth, sel).clamp(_button - 6, labelWidth + 6),
+                    width: lerpDouble(_button, labelWidth, sel)!.clamp(_button - 6, labelWidth + 6),
                     height: _button,
                     // The menu measures this wrapper, outside the glass press, so holding the
                     // button (which squeezes and stretches it) doesn't shift where the menu opens.
@@ -746,52 +744,20 @@ class _HeaderControls extends StatelessWidget {
                     ),
                   ),
                 ),
-                // The lead pill: All | Missed, or Cancel.
-                Positioned(
-                  left: _lerp(tabsLeft, _edge, sel),
-                  width: _lerp(tabs.width, cancelWidth, sel).clamp(_button - 6, tabs.width + 6),
-                  height: _button,
-                  child: CallGlass(
-                    radius: _button / 2,
-                    // Clipped only mid-morph, so the tab highlight can still swing past the edge at rest.
-                    child: ClipRSuperellipse(
-                      borderRadius: const BorderRadius.all(Radius.circular(_button / 2)),
-                      clipBehavior: sel == 0 ? Clip.none : Clip.antiAlias,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          IgnorePointer(
-                            ignoring: selecting,
-                            child: Opacity(
-                              opacity: _out(sel),
-                              child: OverflowBox(
-                                minWidth: tabs.width,
-                                maxWidth: tabs.width,
-                                child: FilterTabs(
-                                  labels: tabLabels(context),
-                                  index: filterIndex,
-                                  onChanged: onFilter,
-                                  bare: true,
-                                ),
-                              ),
-                            ),
-                          ),
-                          IgnorePointer(
-                            ignoring: !selecting,
-                            child: Opacity(
-                              opacity: _in(sel),
-                              child: OverflowBox(
-                                minWidth: cancelWidth,
-                                maxWidth: cancelWidth,
-                                child: SelectionPillLabel(text: context.l10n.cancel, onTap: onCancel),
-                              ),
-                            ),
-                          ),
-                        ],
+                // Cancel slides in from beyond the left edge.
+                if (sel > 0)
+                  Positioned(
+                    left: lerpDouble(-cancelWidth - _edge, _edge, sel),
+                    width: cancelWidth,
+                    height: _button,
+                    child: IgnorePointer(
+                      ignoring: !selecting,
+                      child: CallGlass(
+                        radius: _button / 2,
+                        child: SelectionPillLabel(text: context.l10n.cancel, onTap: onCancel),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           );

@@ -71,9 +71,8 @@ final _componentSizes = Listenable.merge([DialerPrefs.instance.navBarSize, Diale
 /// Gap between the bottom floating bars and the safe area, shared so they line up.
 const double kNavBarVerticalPadding = 8;
 
-/// Bottom padding that keeps list content clear of the floating nav bar.
-double navBarClearance(BuildContext context) =>
-    MediaQuery.paddingOf(context).bottom + kFloatingNavBarHeight * navBarScale(context) + kNavBarVerticalPadding + 16;
+/// Bottom padding that keeps list content clear of the FAB.
+double navBarClearance(BuildContext context) => MediaQuery.paddingOf(context).bottom + 88;
 
 /// Lays both engines out at the width the app is designed on (a vivo at 420 dp) and scales them
 /// to the screen, so every phone shows the same proportions: a 360 dp phone smaller, a 448 dp one

@@ -78,7 +78,7 @@ void main() {
     final calls = <MethodCall>[];
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel('flutter_contacts'), (_) async => null);
-    messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
+    messenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/telecom'), (call) async {
       calls.add(call);
       return null;
     });
@@ -140,7 +140,7 @@ void main() {
     final calls = <MethodCall>[];
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel('flutter_contacts'), (_) async => null);
-    messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
+    messenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/telecom'), (call) async {
       calls.add(call);
       return null;
     });

@@ -24,7 +24,7 @@ jobs:
           java-version: "17"
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.5
+          flutter-version: 3.47.4
           channel: stable
           cache: true
       - uses: gradle/actions/setup-gradle@v4
@@ -33,10 +33,9 @@ jobs:
       - run: flutter test
       # Also generates android/gradlew, used below. No google-services.json, so Firebase is skipped.
       - run: flutter build apk --debug
-      # To try a pull request on a phone without building it (debug-signed, crash reporting off).
       - uses: actions/upload-artifact@v4
         with:
-          name: one-dialer-debug-apk
+          name: sw-phone-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 7
       - name: Kotlin unit tests

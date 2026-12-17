@@ -42,10 +42,10 @@ void main() {
     BlockingRepository.instance.numbers.value = [];
     repo.calls.value = [];
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    for (final channel in ['flutter_contacts', 'com.syedarhamraza.dialer/call_state']) {
+    for (final channel in ['flutter_contacts', 'co.za.swavoti.phone/call_state']) {
       messenger.setMockMethodCallHandler(MethodChannel(channel), (_) async => null);
     }
-    messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (c) async {
+    messenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/telecom'), (c) async {
       native.add(c);
       if (c.method == 'deleteCalls') await deletion?.future;
       if (c.method == 'getBlocking') return <String, Object>{};

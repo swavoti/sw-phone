@@ -12,14 +12,14 @@ class TelecomBridge {
 
   static final TelecomBridge instance = TelecomBridge._();
 
-  static const _methods = MethodChannel('com.syedarhamraza.dialer/telecom');
-  static const _events = EventChannel('com.syedarhamraza.dialer/call_state');
+  static const _methods = MethodChannel('co.za.swavoti.phone/telecom');
+  static const _events = EventChannel('co.za.swavoti.phone/call_state');
 
   /// Big reads, answered off Android's main thread (see `CallBridge.readData`).
-  static const _data = MethodChannel('com.syedarhamraza.dialer/data');
+  static const _data = MethodChannel('co.za.swavoti.phone/data');
 
   /// The call log's own queue, so Recents never waits behind the contacts read.
-  static const _callLog = MethodChannel('com.syedarhamraza.dialer/call_log');
+  static const _callLog = MethodChannel('co.za.swavoti.phone/call_log');
 
   /// Fires when the app is opened from a `tel:` link while already running.
   void Function(String number)? onDialIntent;
@@ -53,6 +53,15 @@ class TelecomBridge {
 
   // Setup
   Future<bool> isDefaultDialer() async => await _methods.invokeMethod<bool>('isDefaultDialer') ?? false;
+
+  /// Android 12+ Material You dynamic accent seed color (ARGB int), or null on older devices.
+  Future<int?> getDynamicSeedColor() async {
+    try {
+      return await _methods.invokeMethod<int>('getDynamicSeedColor');
+    } on Object {
+      return null;
+    }
+  }
 
   Future<bool> requestDefaultDialer() async => await _methods.invokeMethod<bool>('requestDefaultDialer') ?? false;
 

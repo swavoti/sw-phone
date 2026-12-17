@@ -22,7 +22,7 @@ import 'package:flutter/rendering.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('com.syedarhamraza.dialer/telecom');
+  const channel = MethodChannel('co.za.swavoti.phone/telecom');
   final nativeCalls = <MethodCall>[];
   var chatApps = <Map<String, Object?>>[];
   setUp(() {

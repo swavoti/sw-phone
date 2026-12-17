@@ -11,7 +11,7 @@ import 'package:dialer/l10n/app_localizations.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('com.syedarhamraza.dialer/diagnostics');
+  const channel = MethodChannel('co.za.swavoti.phone/diagnostics');
   final calls = <MethodCall>[];
   var pending = true;
   var unavailable = false;

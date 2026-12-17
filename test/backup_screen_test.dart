@@ -15,7 +15,7 @@ void main() {
     calls.clear();
     status = {'interval': 0, 'path': null, 'last': 0, 'failed': false};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/telecom'),
+      const MethodChannel('co.za.swavoti.phone/telecom'),
       (call) async {
         calls.add(call);
         switch (call.method) {
@@ -56,7 +56,7 @@ void main() {
 
   testWidgets('cancelling the folder pick leaves auto backup off', (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/telecom'),
+      const MethodChannel('co.za.swavoti.phone/telecom'),
       (call) async {
         calls.add(call);
         return call.method == 'chooseBackupFolder' ? null : status;

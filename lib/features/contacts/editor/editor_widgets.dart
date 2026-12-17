@@ -6,7 +6,7 @@ import '../../../widgets/one_ui_floating_menu.dart';
 import 'contact_form.dart';
 import '../../../l10n/l10n.dart';
 
-/// ColorOS's rounded flat card holding editor rows.
+/// Inline section holding editor rows without a card container.
 class EditorCard extends StatelessWidget {
   const EditorCard({super.key, required this.children});
 
@@ -14,10 +14,8 @@ class EditorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(0, 4, 4, 4),
-      decoration: ShapeDecoration(color: context.palette.card, shape: SquircleBorder(borderRadius: BorderRadius.circular(20))),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
@@ -89,10 +87,10 @@ class EditorField extends StatelessWidget {
   final TextCapitalization capitalization;
   final bool divider;
 
-  static final _hairline = UnderlineInputBorder(borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)));
-
   @override
   Widget build(BuildContext context) {
+    final enabledBorder = UnderlineInputBorder(borderSide: BorderSide(color: context.palette.divider));
+    final focusedBorder = UnderlineInputBorder(borderSide: BorderSide(color: context.palette.accent, width: 2));
     return TextFormField(
       initialValue: value,
       onChanged: onChanged,
@@ -108,9 +106,9 @@ class EditorField extends StatelessWidget {
         hintText: hint,
         hintStyle: TextStyle(fontSize: 18, color: context.palette.textTertiary),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 19),
-        enabledBorder: divider ? _hairline : InputBorder.none,
-        focusedBorder: divider ? _hairline : InputBorder.none,
+        contentPadding: const EdgeInsets.symmetric(vertical: 16),
+        enabledBorder: enabledBorder,
+        focusedBorder: focusedBorder,
       ),
     );
   }
@@ -250,7 +248,7 @@ class PlaceholderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      customBorder: OneUITheme.cardShape,
+      borderRadius: BorderRadius.circular(12),
       child: EditorRow(
         icon: icon,
         child: Padding(

@@ -23,7 +23,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const fontPath = String.fromEnvironment('PREVIEW_FONT');
-  const events = 'com.syedarhamraza.dialer/call_state';
+  const events = 'co.za.swavoti.phone/call_state';
   const phone = Size(420, 840); // DesignWidth, at Play's tallest allowed ratio (2:1)
   final now = DateTime.now();
 
@@ -53,7 +53,7 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel(events), (_) async => null);
     messenger.setMockMethodCallHandler(const MethodChannel('flutter_contacts'), (_) async => null);
-    messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
+    messenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/telecom'), (call) async {
       switch (call.method) {
         case 'getSims':
           return [];

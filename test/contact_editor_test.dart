@@ -11,7 +11,7 @@ import 'package:dialer/l10n/app_localizations.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('flutter_contacts');
-  const telecom = MethodChannel('com.syedarhamraza.dialer/telecom');
+  const telecom = MethodChannel('co.za.swavoti.phone/telecom');
   late Completer<Object?> accounts;
   late Object? contactResult;
   late List<MethodCall> writes;

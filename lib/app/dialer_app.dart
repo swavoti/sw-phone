@@ -30,9 +30,15 @@ class DialerApp extends StatelessWidget {
     try {
       final isDefault = await TelecomBridge.instance.isDefaultDialer();
       _preloaded = (isDefault, await _onboardingDue(isDefault, setupShown: false));
+      await refreshDynamicSeed();
     } on Object {
       // The gate asks again after the first frame.
     }
+  }
+
+  static Future<void> refreshDynamicSeed() async {
+    final argb = await TelecomBridge.instance.getDynamicSeedColor();
+    OneUITheme.dynamicSeed.value = argb == null ? null : Color(argb);
   }
   static final _diagnosticsObserver = DiagnosticsNavigatorObserver();
 
@@ -41,10 +47,10 @@ class DialerApp extends StatelessWidget {
     const transitions = PageTransitionsTheme(builders: {TargetPlatform.android: _GroupedSlide()});
     final prefs = DialerPrefs.instance;
     return ListenableBuilder(
-      // The effects level too: light mode's page colours follow it (OneUITheme.lightTheme).
-      listenable: Listenable.merge([prefs.themeMode, prefs.language, prefs.visualEffects]),
+      // The effects level and dynamic seed too.
+      listenable: Listenable.merge([prefs.themeMode, prefs.language, prefs.visualEffects, OneUITheme.dynamicSeed]),
       builder: (context, _) => MaterialApp(
-        title: 'One Dialer',
+        title: 'Sw-phone',
         locale: appLocale(prefs.language.value),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -185,6 +191,7 @@ class _SetupGateState extends State<_SetupGate> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       AppLock.instance.returned();
       _check(); // the role can be changed in Settings
+      DialerApp.refreshDynamicSeed().ignore();
       TelecomBridge.instance.getSims().ignore(); // and the SIMs, read ahead for the SIM menu (quickSims)
     }
   }

@@ -7,10 +7,10 @@ void main() {
   testWidgets('the first frame is the real screen once main() asked the role', (tester) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/telecom'),
+      const MethodChannel('co.za.swavoti.phone/telecom'),
       (call) async => call.method == 'isDefaultDialer' ? false : null,
     );
-    addTearDown(() => messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), null));
+    addTearDown(() => messenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/telecom'), null));
     await DialerApp.preloadSetup();
     await tester.pumpWidget(const DialerApp());
     expect(find.byType(SetupScreen), findsOneWidget); // no blank page first

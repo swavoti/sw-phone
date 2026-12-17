@@ -21,7 +21,7 @@ void main() {
     SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(const MethodChannel('flutter_contacts'), (_) async => null);
-    messenger.setMockMethodCallHandler(const MethodChannel('com.syedarhamraza.dialer/telecom'), (call) async {
+    messenger.setMockMethodCallHandler(const MethodChannel('co.za.swavoti.phone/telecom'), (call) async {
       if (call.method == 'getSims' || call.method == 'getMessagingApps') return [];
       return null;
     });
@@ -68,7 +68,7 @@ void main() {
 
     final opened = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/telecom'),
+      const MethodChannel('co.za.swavoti.phone/telecom'),
       (call) async {
         opened.add(call);
         return switch (call.method) {
@@ -96,7 +96,7 @@ void main() {
   testWidgets('Video with several apps asks which one in a menu', (tester) async {
     final opened = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/telecom'),
+      const MethodChannel('co.za.swavoti.phone/telecom'),
       (call) async {
         opened.add(call);
         return switch (call.method) {
@@ -126,7 +126,7 @@ void main() {
   testWidgets('a WhatsApp chat without a contact row still opens, by the contact', (tester) async {
     final opened = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.syedarhamraza.dialer/telecom'),
+      const MethodChannel('co.za.swavoti.phone/telecom'),
       (call) async {
         opened.add(call);
         return switch (call.method) {

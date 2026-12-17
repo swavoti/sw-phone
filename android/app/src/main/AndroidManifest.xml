@@ -34,7 +34,7 @@
     <uses-feature android:name="android.hardware.telephony" android:required="true" />
 
     <application
-        android:label="One Dialer"
+        android:label="Sw-phone"
         android:name=".DialerApplication"
         android:icon="@mipmap/ic_launcher"
         android:localeConfig="@xml/locales_config"
@@ -97,7 +97,7 @@
         <!-- The launcher icon, an alias so home-screen shortcuts to it survive. FlutterActivity reads
              meta-data from the launched component, so the alias needs it too. -->
         <activity-alias android:name=".PhoneIcon" android:targetActivity=".MainActivity"
-            android:exported="true" android:label="One Dialer" android:icon="@mipmap/ic_launcher">
+            android:exported="true" android:label="Phone" android:icon="@mipmap/ic_launcher">
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -110,7 +110,7 @@
             android:name=".InCallActivity"
             android:exported="false"
             android:launchMode="singleInstance"
-            android:taskAffinity="com.syedarhamraza.dialer.incall"
+            android:taskAffinity="co.za.swavoti.phone.incall"
             android:excludeFromRecents="true"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
