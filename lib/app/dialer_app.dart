@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -77,11 +78,9 @@ class DialerApp extends StatelessWidget {
   }
 }
 
-/// Android's predictive back (the system back swipe drags the page), with each page's glass
-/// controls (`CallGlass`) sharing one backdrop read, as the shell's tabs do: a separate read
-/// per button splits the GPU pass every frame.
-/// Extends the builder (not wraps it) so pages keep its 450 ms duration.
-class _GroupedSlide extends PredictiveBackPageTransitionsBuilder {
+/// Horizontal slide page transition with each page's glass controls (`CallGlass`) sharing one
+/// backdrop read, as the shell's tabs do: a separate read per button splits the GPU pass every frame.
+class _GroupedSlide extends CupertinoPageTransitionsBuilder {
   const _GroupedSlide();
 
   @override
