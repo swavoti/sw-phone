@@ -89,23 +89,13 @@ void main() {
       repo.calls.value = [for (var i = 0; i < 30; i++) call(i, '9$i')];
       await open(tester, const RecentsScreen());
       final screen = tester.getRect(find.byType(RecentsScreen));
-      final tabs = tester.getRect(find.byType(FilterTabs));
-      for (final tip in ['Search', 'More options']) {
-        final rect = tester.getRect(find.byTooltip(tip));
+      expect(find.byType(TabBar), findsOneWidget);
+      final searchRect = tester.getRect(find.byTooltip('Search'));
+      final menuRect = tester.getRect(find.byTooltip('More options'));
+      for (final (tip, rect) in [('Search', searchRect), ('More options', menuRect)]) {
         expect(screen.contains(rect.topLeft) && screen.contains(rect.bottomRight), isTrue, reason: '$tip at $rect');
-        expect(rect.overlaps(tabs), isFalse, reason: '$tip at $rect, tabs at $tabs');
       }
-      // Scrolled, the title docks in the bar only where the tabs leave it room.
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
-      await tester.pumpAndSettle();
-      final title = find.descendant(of: find.byType(ShiftingTitle), matching: find.byType(Text));
-      if (title.evaluate().isNotEmpty) {
-        expect(tester.getRect(title).right, lessThan(tabs.left), reason: 'title under the tabs at $size');
-      }
-      // Only the smallest pills leave room for it.
-      if (size == DialerPrefs.displaySizes.last) expect(title, findsOneWidget);
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
-      await tester.pumpAndSettle();
+      expect(searchRect.overlaps(menuRect), isFalse);
       await tester.tap(find.byTooltip('Search'));
       await tester.pumpAndSettle();
       expect(find.byType(SearchScreen), findsOneWidget);

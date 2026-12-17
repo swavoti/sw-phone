@@ -27,8 +27,11 @@ void main() {
         ),
       ),
     );
-    expect(page, same(OneUIPalette.light));
-    expect(glass, same(OneUIPalette.light));
+    final expected = OneUIPalette.fromColorScheme(OneUITheme.lightTheme.colorScheme);
+    expect(page.page, expected.page);
+    expect(page.isLight, isTrue);
+    expect(glass.page, expected.page);
+    expect(glass.isLight, isTrue);
   });
 
   test("palettes hold ColorOS 17's COUI colours", () {

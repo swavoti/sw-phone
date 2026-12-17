@@ -5,8 +5,8 @@ void main() {
   test('feedback subject leads with the tag and drops missing details', () {
     expect(
       HelpFeedbackScreen.feedbackSubject('Bug', version: '1.4.0', device: 'vivo V2309', android: '15'),
-      '[Bug] One Dialer 1.4.0 · vivo V2309 · Android 15',
+      '[Bug] Sw-phone 1.4.0 · vivo V2309 · Android 15',
     );
-    expect(HelpFeedbackScreen.feedbackSubject('Idea'), '[Idea] One Dialer');
+    expect(HelpFeedbackScreen.feedbackSubject('Idea'), '[Idea] Sw-phone');
   });
 }

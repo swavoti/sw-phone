@@ -4,7 +4,6 @@ import 'package:dialer/features/keypad/keypad_screen.dart';
 import 'package:dialer/features/recents/call_log.dart';
 import 'package:dialer/features/recents/call_log_repository.dart';
 import 'package:dialer/theme/one_ui_theme.dart';
-import 'package:dialer/widgets/one_ui_floating_nav_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,12 +48,14 @@ void main() {
 
   testWidgets('nav bar stays while typing and the keypad only shows on Calls', (tester) async {
     await open(tester);
-    final nav = find.byType(OneUIFloatingNavBar);
+    final nav = find.byType(NavigationBar);
     expect(find.text('Calls'), findsWidgets);
     expect(find.text('Contacts'), findsWidgets);
     expect(find.text('Keypad'), findsNothing);
     final navPosition = tester.getBottomLeft(nav);
-    final input = tester.widget<KeypadScreen>(find.byType(KeypadScreen)).input;
+    final keypad = tester.widget<KeypadScreen>(find.byType(KeypadScreen));
+    keypad.open.value = true;
+    final input = keypad.input;
     input.value = '5';
     await tester.pumpAndSettle();
     expect(tester.getBottomLeft(nav), navPosition);
@@ -71,6 +72,9 @@ void main() {
   testWidgets('scrolling Calls by hand drops the keypad', (tester) async {
     await open(tester);
     final open_ = tester.widget<KeypadScreen>(find.byType(KeypadScreen)).open;
+    expect(open_.value, isFalse);
+    open_.value = true;
+    await tester.pumpAndSettle();
     expect(open_.value, isTrue);
     await tester.drag(find.text('Calls').first, const Offset(0, -60));
     await tester.pumpAndSettle();
@@ -132,7 +136,7 @@ void main() {
     });
     await open(tester);
     final keypad = tester.widget<KeypadScreen>(find.byType(KeypadScreen));
-    expect(keypad.open.value, isTrue);
+    expect(keypad.open.value, isFalse);
     await tester.tap(find.text('03001234567'));
     await tester.pumpAndSettle();
     expect(keypad.open.value, isFalse);

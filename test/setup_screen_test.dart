@@ -27,17 +27,18 @@ void main() {
 
   for (final light in [false, true]) {
     testWidgets('setup title follows the ${light ? 'light' : 'dark'} palette', (tester) async {
+      final theme = light ? OneUITheme.lightTheme : OneUITheme.darkTheme;
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          theme: light ? OneUITheme.lightTheme : OneUITheme.darkTheme,
+          theme: theme,
           home: SetupScreen(onDone: () {}),
         ),
       );
       await tester.pumpAndSettle();
       final title = tester.widget<Text>(find.text('Set One Dialer as your default phone app'));
-      final palette = light ? OneUIPalette.light : OneUIPalette.dark;
+      final palette = OneUIPalette.fromColorScheme(theme.colorScheme);
       expect(title.style!.color, palette.textPrimary);
     });
   }
