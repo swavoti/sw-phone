@@ -6,7 +6,7 @@ on:
     branches: [main, develop]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -34,6 +34,21 @@ jobs:
       - run: flutter test
       # Also generates android/gradlew, used below. No google-services.json, so Firebase is skipped.
       - run: flutter build apk --debug
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          TAG="v${VER}-debug.${RUN_NUMBER}"
+          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/sw-phone-debug.apk"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP/sw-phone-debug.apk" --clobber
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/sw-phone-debug.apk" \
+              --title "Sw-phone $TAG" --prerelease --generate-notes
+          fi
       - name: Kotlin unit tests
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest
