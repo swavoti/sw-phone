@@ -32,8 +32,8 @@ jobs:
       - run: flutter analyze
         continue-on-error: true
       - run: flutter test
-      # Also generates android/gradlew, used below. No google-services.json, so Firebase is skipped.
-      - run: flutter build apk --debug
+      # Universal ARM APK (arm64-v8a + armeabi-v7a) with stripped Dart debug symbols, no ProGuard.
+      - run: flutter build apk --release --target-platform android-arm,android-arm64 --split-debug-info=build/app/outputs/symbols
       - name: Publish GitHub Release
         if: github.event_name == 'push'
         env:
@@ -41,12 +41,13 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
-          TAG="v${VER}-debug.${RUN_NUMBER}"
-          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/sw-phone-debug.apk"
+          TAG="v${VER}-build.${RUN_NUMBER}"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/sw-phone-universal.apk"
+          ls -lh "$RUNNER_TEMP/sw-phone-universal.apk"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$RUNNER_TEMP/sw-phone-debug.apk" --clobber
+            gh release upload "$TAG" "$RUNNER_TEMP/sw-phone-universal.apk" --clobber
           else
-            gh release create "$TAG" "$RUNNER_TEMP/sw-phone-debug.apk" \
+            gh release create "$TAG" "$RUNNER_TEMP/sw-phone-universal.apk" \
               --title "Sw-phone $TAG" --prerelease --generate-notes
           fi
       - name: Kotlin unit tests
